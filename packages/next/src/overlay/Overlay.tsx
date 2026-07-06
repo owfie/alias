@@ -92,10 +92,34 @@ export default function Overlay() {
     setContainer(mount)
   }, [])
 
+  // Reaching this component at all means NEXT_PUBLIC_ALIAS_ENABLED=true, so a
+  // dev-mode 404 is always a misconfiguration — either the route folder was
+  // renamed to a literal `__alias__` (a private folder; App Router silently
+  // never registers it) or ALIAS_ENABLED is missing server-side (the handler
+  // answers an inert 404 while disabled). Without this warn the overlay just
+  // renders nothing and the adopter has no thread to pull.
+  const warned404 = useRef(false)
+
   const loadState = useCallback(async (): Promise<OverlayState | null> => {
     try {
       const res = await fetch(`${basePath}/state`, { headers: { accept: 'application/json' } })
-      if (!res.ok) return null
+      if (!res.ok) {
+        if (process.env.NODE_ENV !== 'production' && res.status === 404 && !warned404.current) {
+          warned404.current = true
+          console.warn(
+            `[alias] GET ${basePath}/state returned 404, so the switcher stays hidden. ` +
+              `NEXT_PUBLIC_ALIAS_ENABLED is true but the route handler is not answering. ` +
+              `Two usual causes:\n` +
+              `  1. Route folder name — the handler must be mounted with the first underscore ` +
+              `URL-encoded, e.g. app/api/%5F_alias__/[...op]/route.ts (serves ${basePath}/*). ` +
+              `A literal __alias__ folder is a "private folder" to the App Router and the ` +
+              `route is silently never registered.\n` +
+              `  2. Server flag — the handler deliberately 404s while disabled. Set ` +
+              `ALIAS_ENABLED=true in the server environment (alongside NEXT_PUBLIC_ALIAS_ENABLED).`,
+          )
+        }
+        return null
+      }
       const next = (await res.json()) as OverlayState
       setState(next)
       return next

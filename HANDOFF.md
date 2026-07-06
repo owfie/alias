@@ -33,10 +33,10 @@ _Last updated: 2026-07-06. v0 is complete, pushed, and CI is green._
 3. **`doctor` preflight script** (biggest FRICTION cluster): check Docker up,
    ports free, `.env.local` present, stack healthy, dev-user login works.
    Wire it into `pnpm dev` failure paths.
-4. **Dev-mode 404 warning for the route mount.** The `%5F_alias__` folder
-   trick is the #1 adopter trap. When `AliasProvider` is enabled but
-   `GET {basePath}/state` 404s in dev, `console.warn` with the exact fix
-   (currently the overlay just silently renders nothing).
+4. ~~**Dev-mode 404 warning for the route mount.**~~ Done 2026-07-06: the
+   overlay warns once in dev when `GET {basePath}/state` 404s, covering both
+   the `%5F_alias__` folder trap and a missing server-side `ALIAS_ENABLED`.
+   Verified live in the playground (both causes + StrictMode dedup).
 5. **Publish pipeline** (after 1): changesets or manual `pnpm publish -r`
    dry-run; `"files"` and exports maps are already publish-ready.
 6. **Auth.js adapter** (`@alias/adapter-authjs`) — phase 2 starts here; it
