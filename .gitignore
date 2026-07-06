@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+.next-prod-gate/
+*.tsbuildinfo
+.env
+.env.local
+.env*.local
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+# generated at build time from overlay.scss
+packages/next/src/overlay/overlay.css.ts
+# supabase CLI local state
+examples/playground/supabase/.branches/
+examples/playground/supabase/.temp/

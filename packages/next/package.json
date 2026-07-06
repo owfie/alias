@@ -1,0 +1,49 @@
+{
+  "name": "@alias/next",
+  "version": "0.1.0",
+  "description": "alias Next.js App Router bindings — route handler, <AliasProvider>, <AliasSwitcher> overlay.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build-css.mjs && tsup",
+    "test": "vitest run",
+    "typecheck": "node scripts/build-css.mjs && tsc --noEmit"
+  },
+  "dependencies": {
+    "@alias/core": "workspace:*",
+    "jose": "^6.2.3"
+  },
+  "peerDependencies": {
+    "next": ">=15.0.0",
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "next": "15.5.20",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "sass": "^1.101.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.2",
+    "vitest": "^4.0.1"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "playground",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3210",
+    "build": "next build",
+    "start": "next start --port 3210",
+    "typecheck": "tsc --noEmit",
+    "stack:ensure": "node scripts/ensure-stack.mjs",
+    "db:reset": "node scripts/db-reset.mjs",
+    "check:prod-gate": "node scripts/check-prod-gate.mjs"
+  },
+  "dependencies": {
+    "@alias/adapter-supabase": "workspace:*",
+    "@alias/core": "workspace:*",
+    "@alias/next": "workspace:*",
+    "@supabase/ssr": "^0.12.0",
+    "@supabase/supabase-js": "^2.110.0",
+    "next": "15.5.20",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "sass": "^1.101.0",
+    "typescript": "^5.9.2"
+  }
+}

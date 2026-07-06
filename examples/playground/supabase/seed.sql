@@ -1,0 +1,51 @@
+-- Deterministic base world. `supabase db reset` (migrations + this file) is
+-- the canonical reset — every run starts from an identical state.
+--
+-- Per-switch scenario data is NOT seeded here; alias calls the app-owned seed
+-- hook in src/alias.config.ts on every switch (idempotent, identity-scoped).
+
+-- ── The one human dev login ──────────────────────────────────────────────────
+-- dev@backlot.local / backlot-dev  (documented in README and .env.example)
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new,
+  email_change_token_current, last_sign_in_at
+) values (
+  '00000000-0000-0000-0000-000000000000',
+  '00000000-0000-4000-8000-000000000001',
+  'authenticated', 'authenticated', 'dev@backlot.local',
+  extensions.crypt('backlot-dev', extensions.gen_salt('bf')),
+  now(),
+  '{"provider":"email","providers":["email"]}', '{"name":"Backlot Dev"}',
+  now(), now(), '', '', '', '', '', now()
+);
+
+insert into auth.identities (
+  id, user_id, provider_id, identity_data, provider,
+  last_sign_in_at, created_at, updated_at
+) values (
+  gen_random_uuid(),
+  '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000001',
+  jsonb_build_object(
+    'sub', '00000000-0000-4000-8000-000000000001',
+    'email', 'dev@backlot.local',
+    'email_verified', true
+  ),
+  'email', now(), now(), now()
+);
+
+-- ── The dev's own production company ────────────────────────────────────────
+insert into public.orgs (id, slug, name) values
+  ('00000000-0000-4000-8000-0000000000a1', 'backlot-hq', 'Backlot HQ');
+
+insert into public.members (org_id, user_id, role) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', 'owner');
+
+insert into public.projects (org_id, name, status) values
+  ('00000000-0000-4000-8000-0000000000a1', 'The Long Take', 'in-production'),
+  ('00000000-0000-4000-8000-0000000000a1', 'Golden Hour', 'post-production');
+
+insert into public.billing_state (org_id, plan, card_status, seats) values
+  ('00000000-0000-4000-8000-0000000000a1', 'pro', 'valid', 5);

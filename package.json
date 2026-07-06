@@ -1,0 +1,23 @@
+{
+  "name": "alias-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm --filter \"@alias/*\" build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter \"@alias/*\" test",
+    "dev": "pnpm build && pnpm --filter playground stack:ensure && pnpm --filter playground dev",
+    "playground:reset": "pnpm --filter playground db:reset",
+    "e2e": "pnpm --filter alias-e2e test",
+    "check:prod-gate": "pnpm --filter playground check:prod-gate"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["@parcel/watcher", "esbuild", "sharp", "@tailwindcss/oxide"]
+  }
+}

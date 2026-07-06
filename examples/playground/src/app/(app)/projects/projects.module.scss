@@ -1,0 +1,95 @@
+@use '@/styles/mixins.scss' as m;
+
+.head {
+  margin-bottom: 22px;
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 26px;
+    letter-spacing: -0.015em;
+  }
+}
+
+.sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.list {
+  @include m.card;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.rowName {
+  font-weight: 600;
+}
+
+.status {
+  @include m.chip;
+
+  &[data-status='in-production'] {
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+
+  &[data-status='wrapped'] {
+    text-decoration: line-through;
+  }
+}
+
+.rowOrg {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.empty {
+  @include m.card;
+  padding: 56px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+
+  h2 {
+    margin: 10px 0 0;
+    font-size: 18px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 360px;
+  }
+
+  button {
+    @include m.button-primary;
+    margin-top: 14px;
+  }
+}
+
+.emptySlate {
+  width: 44px;
+  height: 31px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line-strong);
+  background: repeating-linear-gradient(-55deg, var(--line-strong) 0 6px, transparent 6px 12px)
+    top / 100% 11px no-repeat;
+}
