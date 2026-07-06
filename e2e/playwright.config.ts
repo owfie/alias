@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './specs',
   globalSetup: './global-setup.ts',
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: process.env.CI ? 20_000 : 10_000 },
   // The journey is stateful by design (switch → verify → exit); keep it serial.
   fullyParallel: false,
   workers: 1,
