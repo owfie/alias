@@ -49,7 +49,12 @@ describe('__alias_return round-trip', () => {
 
   it('rejects tampered ciphertext', async () => {
     const sealed = await sealReturnCookie(SECRET, smallPayload, { secure: false })
-    const tampered = sealed[0]!.value.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))
+    // Flip the first char of the ciphertext segment (JWE compact:
+    // header.key.iv.CIPHERTEXT.tag) — the trailing tag char only carries 2
+    // significant base64url bits, so flipping it can be a decode no-op.
+    const parts = sealed[0]!.value.split('.')
+    parts[3] = (parts[3]![0] === 'A' ? 'B' : 'A') + parts[3]!.slice(1)
+    const tampered = parts.join('.')
     const req = makeRequest({ cookies: { [RETURN_COOKIE]: tampered } })
     expect(await openReturnCookie(SECRET, req)).toBeNull()
   })
