@@ -9,7 +9,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
+  reporter: process.env.CI
+    ? [['list'], ['github'], ['html', { open: 'never' }]]
+    : [['list']],
   use: {
     baseURL: 'http://localhost:3210',
     trace: 'retain-on-failure',
@@ -21,5 +23,8 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 120_000,
     cwd: '..',
+    // Surface server-side errors (RSC exceptions, seed failures) in CI logs.
+    stdout: 'pipe',
+    stderr: 'pipe',
   },
 })
