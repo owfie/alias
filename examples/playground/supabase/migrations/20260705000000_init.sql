@@ -55,6 +55,17 @@ as $$
   select role from public.members where org_id = org and user_id = uid
 $$;
 
+-- Explicit grants: newer CLI/postgres images do not auto-grant on
+-- migration-created tables (default privileges are per-creating-role), and
+-- service_role bypasses RLS but NOT table ACLs. RLS below still gates
+-- everything `authenticated` can actually see.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete
+  on public.orgs, public.members, public.projects, public.billing_state
+  to authenticated, service_role;
+grant usage on schema private to anon, authenticated, service_role;
+grant execute on all functions in schema private to authenticated, service_role;
+
 alter table public.orgs enable row level security;
 alter table public.members enable row level security;
 alter table public.projects enable row level security;
