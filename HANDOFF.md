@@ -38,6 +38,34 @@ _Last updated: 2026-07-12. Polish & Depth sprint: Phases 0, 1a, 2 shipped;
    labels, in-flight, failure, env badge, hostile hosts). Known must-fix from
    FRICTION: a failed switch has **no visible error state**, and the hotkey is
    dead until the lazy chunk mounts.
+   **New scope decided 2026-07-12** (spec'd in `docs/ux-brief.md` §5–§6):
+   - **Film vocabulary retired from product UI** — plain copy only (`You` /
+     `Switching…` / `Copy preview link` / `Back to yourself`; full table in
+     ux-brief §5 + README). Film theme stays demo-only (Backlot). Code rename
+     in `Overlay.tsx` + e2e strings ships with the 1b implementation.
+   - **Two-step picker**: persona step → state step (scenario), replacing the
+     flat list that conflated who × which state. Keyboard model + frame IDs
+     in ux-brief §5. **Naming rule**: persona labels are user types only
+     (`Pro`, `Founder`); state descriptors live in the state step — needs the
+     `states:` axis in `definePersona` (schema change, ships with 1b impl;
+     collapses the playground's label-encoded pairs). Enter on a persona
+     always switches immediately; → opens the state step.
+   - **Session awareness** (spec'd, eng post-1b): detection — if the real
+     session matches a persona, the panel says so (S-PANEL-14); backprop —
+     undocumented sessions offer `Copy persona snippet` / `Copy agent prompt`
+     (S-PANEL-15); the overlay never writes files.
+   - **Motion spec** (Agentation-inspired container morphs, two spring
+     tokens) in ux-brief §6.
+   - **Figma**: reference node
+     `figma.com/design/ZnxYOe6dgCGmh7uKiF0jCE/Alias?node-id=1-11` (Agentation
+     screenshot). The official Figma MCP (`https://mcp.figma.com/mcp`, user
+     scope) is registered in Claude Code, but the **Starter plan caps MCP at
+     6 tool calls/month — exhausted 2026-07-12** (write tools blocked too).
+     Scaffolds live in `docs/design/`: `state-sheet.html` (every S-CHIP /
+     S-PANEL / S-ERR frame, real tokens + personas, labeled per the canvas
+     map) and `motion-proto.html` (live §6 spring prototype). Into Figma:
+     import the state sheet via the html.to.design plugin, or upgrade to
+     Figma Professional (200 MCP calls/day) and build natively via MCP.
 2. **Claim the npm org `alias-is`** (logged-in npmjs.com → Add Organization),
    then dry-run the publish pipeline (`pnpm publish -r --dry-run`; `files` +
    exports maps are ready; READMEs are npm-facing now).

@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>alias overlay — 1b state sheet</title>
+<style>
+  /* ============ sheet canvas ============ */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: #ececea; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    padding: 48px 56px 96px;
+    width: 1720px;
+  }
+  .mono { font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace; }
+
+  .sheet-title { font-size: 22px; font-weight: 600; color: #22211f; letter-spacing: -0.01em; }
+  .sheet-meta { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #7a7973; margin-top: 6px; }
+
+  .section { margin-top: 56px; }
+  .section-title {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 12px; font-weight: 600; color: #4a4945;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding-bottom: 10px; border-bottom: 1px solid #d8d6d0; margin-bottom: 24px;
+  }
+  .grid { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+
+  .specimen { display: flex; flex-direction: column; gap: 8px; }
+  .specimen-label {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 10px; color: #7a7973; letter-spacing: 0.02em;
+  }
+  .specimen-label b { color: #3d3c39; font-weight: 600; }
+
+  /* host swatches the components sit on */
+  .host {
+    background: #f7f6f3; border: 1px solid #dfddd7; border-radius: 12px;
+    padding: 28px 32px; display: flex; align-items: center; justify-content: center; gap: 16px;
+    min-width: 280px; min-height: 92px;
+  }
+  .host.dark { background: #0e0e0d; border-color: #262624; }
+  .host.tall { align-items: flex-start; padding: 24px; }
+  .host-note {
+    font-size: 11px; font-style: italic; color: #a09e97; text-align: center; max-width: 220px; line-height: 1.5;
+  }
+  .host.dashed { border-style: dashed; }
+
+  /* ============ overlay tokens (overlay.scss) ============ */
+  /* --ink #f4f3ef · --bg #131312 · --bg-raised #1b1b1a · --muted #8f8e88 · --line #2e2d2b */
+
+  /* ============ chip ============ */
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 14px 0 11px;
+    background: #131312; border: 1px solid #2e2d2b; border-radius: 999px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+    color: #f4f3ef; font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+  .chip .mark { width: 14px; height: 14px; flex: none; }
+  .chip .mark svg { display: block; }
+  .chip .label { line-height: 1; }
+  .chip .label.muted { color: #8f8e88; }
+  .chip .label.trunc { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .chip .dot { width: 5px; height: 5px; border-radius: 50%; background: #f4f3ef; flex: none; }
+  .badge {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 9px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #8f8e88; border: 1px solid #2e2d2b; border-radius: 5px; padding: 2px 5px; line-height: 1;
+  }
+  .chip.error { border-color: #5c3428; }
+  .chip.error .errdot {
+    width: 14px; height: 14px; border-radius: 50%; background: #2a1a14; border: 1px solid #5c3428;
+    color: #d08b73; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .shimmer {
+    position: relative; overflow: hidden; border-radius: 999px;
+  }
+  .shimmer::after {
+    content: ''; position: absolute; inset: 0; border-radius: 999px;
+    background: linear-gradient(100deg, transparent 30%, rgba(244,243,239,0.06) 50%, transparent 70%);
+  }
+
+  /* ============ panel ============ */
+  .panel {
+    width: 320px; background: #131312; border: 1px solid #2e2d2b; border-radius: 14px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.30); overflow: hidden;
+    color: #f4f3ef; font-size: 13px;
+  }
+  .search { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; }
+  .search .placeholder { color: #8f8e88; flex: 1; }
+  .search .typed { color: #f4f3ef; flex: 1; }
+  .search .caret { color: #f4f3ef; font-weight: 300; margin-right: -8px; }
+  .kbd {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 10px; color: #8f8e88; border: 1px solid #2e2d2b; border-radius: 5px;
+    padding: 3px 6px; line-height: 1;
+  }
+  .token {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1b1b1a; border: 1px solid #2e2d2b; border-radius: 7px;
+    padding: 4px 8px; font-size: 12px; font-weight: 500; color: #f4f3ef; line-height: 1;
+  }
+  .token .x { color: #8f8e88; font-size: 11px; }
+  .divider { height: 1px; background: #232321; }
+  .list { padding: 4px 6px 8px; }
+  .group-label {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 9.5px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase;
+    color: #8f8e88; padding: 12px 10px 6px;
+  }
+  .row {
+    display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 8px; border-radius: 8px;
+  }
+  .row.selected { background: #1b1b1a; }
+  .avatar {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    background: #1b1b1a; border: 1px solid #2e2d2b;
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 9px; color: #8f8e88;
+  }
+  .row .name { color: #f4f3ef; font-size: 13px; line-height: 1.2; }
+  .row .name.trunc { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rolechip {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: #8f8e88; border: 1px solid #2e2d2b; border-radius: 5px; padding: 2px 5px; line-height: 1; flex: none;
+  }
+  .row .spacer, .search .spacer, .footer .spacer { flex: 1; }
+  .row .states { color: #8f8e88; font-size: 11px; flex: none; }
+  .row .current-tag {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 9px; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #131312; background: #f4f3ef; border-radius: 5px; padding: 2px 5px; flex: none;
+  }
+  .row .check { color: #f4f3ef; font-size: 12px; flex: none; }
+  .row .you-tag {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 9px; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #8f8e88; border: 1px solid #2e2d2b; border-radius: 5px;
+    padding: 2px 5px; flex: none;
+  }
+  .scenario-tag {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 10px; color: #8f8e88; flex: none;
+  }
+  .empty-block { padding: 28px 20px 32px; text-align: center; }
+  .empty-block .t1 { font-size: 13px; font-weight: 500; color: #f4f3ef; }
+  .empty-block .t2 { font-size: 12px; color: #8f8e88; margin-top: 6px; line-height: 1.5; }
+  .empty-block .cta {
+    display: inline-block; margin-top: 14px; font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 11px; color: #f4f3ef; border: 1px solid #2e2d2b; background: #1b1b1a;
+    border-radius: 8px; padding: 7px 12px;
+  }
+  .hint-bar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+    font-size: 11px; color: #8f8e88; background: #161615;
+  }
+  .footer { display: flex; align-items: center; height: 44px; padding: 0 14px; gap: 12px; }
+  .footer .exit { font-size: 12px; color: #8f8e88; }
+  .footer .exit.disabled { opacity: 0.45; }
+  .footer .exit.enabled { color: #f4f3ef; }
+  .footer .copylink { font-size: 12px; color: #f4f3ef; }
+  .footer .copylink.done { color: #8f8e88; }
+  .footer .copylink.done b { color: #f4f3ef; font-weight: 500; }
+  .microfooter { display: flex; align-items: center; height: 30px; padding: 0 14px 10px; gap: 8px; }
+  .microfooter .audit { font-size: 10px; color: #6d6c66; }
+
+  /* error banner inside panel */
+  .banner {
+    margin: 8px 10px 2px; padding: 10px 12px; border-radius: 9px;
+    background: #1d1512; border: 1px solid #5c3428;
+  }
+  .banner .bt { font-size: 12px; font-weight: 500; color: #eab7a2; }
+  .banner .bb { font-size: 11px; color: #a08579; margin-top: 3px; line-height: 1.45; }
+  .banner .bact { margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+
+  /* ============ toast (chip-anchored, works panel-closed) ============ */
+  .toast {
+    width: 316px; background: #131312; border: 1px solid #5c3428; border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.30); padding: 12px 14px; color: #f4f3ef;
+  }
+  .toast.neutral { border-color: #2e2d2b; }
+  .toast-head { display: flex; align-items: flex-start; gap: 9px; }
+  .toast .errdot {
+    width: 15px; height: 15px; border-radius: 50%; background: #2a1a14; border: 1px solid #5c3428;
+    color: #d08b73; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    flex: none; margin-top: 1px;
+  }
+  .toast .tt { font-size: 12.5px; font-weight: 500; line-height: 1.35; }
+  .toast .tb { font-size: 11.5px; color: #8f8e88; line-height: 1.5; margin-top: 3px; }
+  .toast .tb code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; color: #b0aea6; }
+  .toast-actions { display: flex; gap: 8px; margin-top: 10px; margin-left: 24px; }
+  .btn {
+    font-size: 11.5px; font-weight: 500; color: #f4f3ef; line-height: 1;
+    background: #1b1b1a; border: 1px solid #2e2d2b; border-radius: 7px; padding: 6px 11px;
+  }
+  .btn.ghost { background: transparent; border-color: transparent; color: #8f8e88; }
+
+  /* motion legend */
+  .motion-table { border-collapse: collapse; background: #f7f6f3; border: 1px solid #dfddd7; border-radius: 12px; }
+  .motion-table td, .motion-table th {
+    font-size: 11px; color: #4a4945; text-align: left; padding: 8px 16px; border-bottom: 1px solid #e6e4de;
+  }
+  .motion-table th { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: #7a7973; }
+  .motion-table td:first-child { font-weight: 500; color: #22211f; }
+  .motion-table .mono-cell { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; }
+</style>
+</head>
+<body>
+
+<div class="sheet-title">alias overlay — 1b state sheet</div>
+<div class="sheet-meta">generated 2026-07-12 · copy per ux-brief §5 (film vocabulary retired) · two-step picker + naming rule per §5 (persona labels = user types; state descriptors live in the state step only) · motion per §6 · tokens from overlay.scss · personas from examples/playground/src/alias.config.ts after the states-axis schema collapse</div>
+
+<!-- ================= CHIP STATES ================= -->
+<div class="section">
+  <div class="section-title">Chip states — S-CHIP</div>
+  <div class="grid">
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-01</b> hidden · misconfigured/disabled</div>
+      <div class="host dashed"><div class="host-note">renders nothing today —<br>explore a dev-only ghost (see S-ERR-01)</div></div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-02</b> self · "You"</div>
+      <div class="host">
+        <div class="chip">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="label">You</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-03</b> active · persona label + badge</div>
+      <div class="host">
+        <div class="chip">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="dot"></span>
+          <span class="label">Producer</span>
+          <span class="badge">local</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-04</b> switching · in-flight (edge shimmer, no spinner)</div>
+      <div class="host">
+        <div class="chip shimmer">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#8f8e88" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="label muted">Switching…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-05</b> error · post-failure, until acknowledged 🎨</div>
+      <div class="host">
+        <div class="chip error">
+          <span class="errdot">!</span>
+          <span class="label">You</span>
+          <span class="badge">local</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP-06</b> long-label · truncation at 180px</div>
+      <div class="host">
+        <div class="chip">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="dot"></span>
+          <span class="label trunc">Client viewer — external counsel (read-only)</span>
+          <span class="badge">local</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-CHIP dark host</b> · 02 / 03 on #0e0e0d (contexts, Page 3)</div>
+      <div class="host dark">
+        <div class="chip">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="label">You</span>
+        </div>
+        <div class="chip">
+          <span class="mark"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span class="dot"></span>
+          <span class="label">Producer</span>
+          <span class="badge">local</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= PANEL — PERSONA STEP ================= -->
+<div class="section">
+  <div class="section-title">Panel — persona step · S-PANEL-01…10</div>
+  <div class="grid">
+
+    <!-- S-PANEL-01 personas grouped -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-01</b> personas, grouped — labels are user types only (§5 naming rule); state descriptors moved to the state step</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">Billing</div>
+          <div class="row"><span class="avatar">TR</span><span class="name">Trial user</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">PO</span><span class="name">Pro</span><span class="spacer"></span><span class="states">2 states ›</span></div>
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">OW</span><span class="name">Owner</span><span class="rolechip">owner</span><span class="spacer"></span></div>
+          <div class="row selected"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">CR</span><span class="name">Crew</span><span class="rolechip">crew</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">CL</span><span class="name">Client viewer</span><span class="rolechip">client</span><span class="spacer"></span></div>
+          <div class="group-label">Onboarding</div>
+          <div class="row"><span class="avatar">NO</span><span class="name">New owner</span><span class="spacer"></span></div>
+          <div class="group-label">Founders</div>
+          <div class="row"><span class="avatar">FO</span><span class="name">Founder</span><span class="spacer"></span><span class="states">2 states ›</span></div>
+          <div class="group-label">Fresh starts</div>
+          <div class="row"><span class="avatar">NE</span><span class="name">New org</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-05 search miss -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-05</b> search-miss</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="typed">directr<span class="caret">|</span></span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="empty-block">
+          <div class="t1">No personas match “directr”</div>
+          <div class="t2">Try a label, role, or group name.</div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-06 empty / first run -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-06</b> empty · first-run teaching state 🎨 (U12)</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="empty-block">
+          <div class="t1">No personas yet</div>
+          <div class="t2">alias is wired up — define your first persona<br>and it appears here.</div>
+          <span class="cta">Define one in alias.config.ts →</span>
+        </div>
+        <div class="divider"></div>
+        <div class="microfooter" style="padding-top:10px"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-08 link copied -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-08</b> link-copied · footer confirmation</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">OW</span><span class="name">Owner</span><span class="rolechip">owner</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink done"><b>✓ Link copied</b></span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-09 clipboard fallback -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-09</b> clipboard-fallback 🎨 (U10) — URL still visible</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="banner" style="border-color:#2e2d2b;background:#161615">
+          <div class="bt" style="color:#f4f3ef">Clipboard is blocked in this context</div>
+          <div class="bb" style="color:#8f8e88">Copy the preview link manually:</div>
+          <div class="bb mono" style="color:#b0aea6;word-break:break-all;margin-top:6px">localhost:3210/api/__alias__/enter?token=eyJhbGci…SIX0</div>
+        </div>
+        <div class="list" style="padding-top:2px">
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-10 as persona -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-10</b> as-persona · current marked, exit enabled, Change state visible</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="hint-bar">
+          <span>You are <b style="color:#f4f3ef;font-weight:500">Founder</b> · Day zero</span>
+          <span class="spacer"></span>
+          <span style="color:#f4f3ef">Change state ›</span>
+        </div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">Founders</div>
+          <div class="row selected"><span class="avatar">FO</span><span class="name">Founder</span><span class="spacer"></span><span class="current-tag">current</span></div>
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">OW</span><span class="name">Owner</span><span class="rolechip">owner</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit enabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= PANEL — STATE STEP ================= -->
+<div class="section">
+  <div class="section-title">Panel — state step · S-PANEL-11…13 🎨 (two-step picker, ux-brief §5)</div>
+  <div class="grid">
+
+    <!-- S-PANEL-11 state step -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-11</b> state-step · persona token in input, states listed</div>
+      <div class="panel">
+        <div class="search">
+          <span class="token">Founder <span class="x">×</span></span>
+          <span class="placeholder">Search states…</span>
+        </div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">State · seeded on switch</div>
+          <div class="row selected"><span class="check">✓</span><span class="name">Day zero</span><span class="spacer"></span><span class="scenario-tag">org-empty</span></div>
+          <div class="row"><span class="check" style="opacity:0">✓</span><span class="name">Year one</span><span class="spacer"></span><span class="scenario-tag">org-established</span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">‹ Back to personas</span><span class="spacer"></span><span class="copylink" style="color:#8f8e88">Enter to switch</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-12 state step search miss -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-12</b> state-step-search-miss</div>
+      <div class="panel">
+        <div class="search">
+          <span class="token">Founder <span class="x">×</span></span>
+          <span class="typed">launch<span class="caret">|</span></span>
+        </div>
+        <div class="divider"></div>
+        <div class="empty-block">
+          <div class="t1">No states match “launch”</div>
+          <div class="t2">Founder has 2 states: Day zero, Year one.</div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">‹ Back to personas</span><span class="spacer"></span><span class="copylink" style="color:#8f8e88">Enter to switch</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-13 change state -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-13</b> change-state · entered from active persona (U8) — identity unchanged</div>
+      <div class="panel">
+        <div class="search">
+          <span class="token">Founder <span class="x">×</span></span>
+          <span class="placeholder">Search states…</span>
+        </div>
+        <div class="divider"></div>
+        <div class="hint-bar"><span>Changing state only — you stay <b style="color:#f4f3ef;font-weight:500">Founder</b></span></div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">State · seeded on switch</div>
+          <div class="row"><span class="check" style="opacity:0">✓</span><span class="name">Day zero</span><span class="spacer"></span><span class="current-tag">current</span></div>
+          <div class="row selected"><span class="check">✓</span><span class="name">Year one</span><span class="spacer"></span><span class="scenario-tag">org-established</span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit enabled">Back to yourself</span><span class="spacer"></span><span class="copylink" style="color:#8f8e88">Enter to switch</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= PANEL — SESSION AWARENESS ================= -->
+<div class="section">
+  <div class="section-title">Panel — session awareness · S-PANEL-14…15 🎨 (U21 detection / U22 backpropagation, ux-brief §5)</div>
+  <div class="grid">
+
+    <!-- S-PANEL-14 detected match -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-14</b> detected-match · real session already matches a persona; chip stays “You”</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="hint-bar">
+          <span>Your session matches <b style="color:#f4f3ef;font-weight:500">Owner</b></span>
+        </div>
+        <div class="divider"></div>
+        <div class="list">
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">OW</span><span class="name">Owner</span><span class="rolechip">owner</span><span class="spacer"></span><span class="you-tag">you</span></div>
+          <div class="row"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">CR</span><span class="name">Crew</span><span class="rolechip">crew</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+    <!-- S-PANEL-15 undocumented session -->
+    <div class="specimen">
+      <div class="specimen-label"><b>S-PANEL-15</b> undocumented-session · no persona matches → backprop affordance (overlay never writes files)</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="banner" style="border-color:#2e2d2b;background:#161615">
+          <div class="bt" style="color:#f4f3ef">This session isn’t in your personas</div>
+          <div class="bb" style="color:#8f8e88">Signed in as <span class="mono" style="color:#b0aea6">alfie@meridian.dev</span> · role <span class="mono" style="color:#b0aea6">admin</span> — no persona matches.</div>
+          <div class="bact"><span class="btn">Copy persona snippet</span><span class="btn ghost">Copy agent prompt</span></div>
+        </div>
+        <div class="list" style="padding-top:2px">
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row"><span class="avatar">OW</span><span class="name">Owner</span><span class="rolechip">owner</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= ERROR TAXONOMY ================= -->
+<div class="section">
+  <div class="section-title">Error taxonomy · S-ERR 🎨 (U4/U5) — chip-anchored toast pattern (works panel-closed) + panel-inline banner</div>
+  <div class="grid">
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR-01</b> wiring · dev-only, on-page (replaces silent vanish)</div>
+      <div class="host tall">
+        <div class="toast neutral">
+          <div class="toast-head">
+            <span class="errdot" style="border-color:#2e2d2b;color:#8f8e88;background:#1b1b1a">!</span>
+            <div>
+              <div class="tt">alias is enabled but can’t reach its route</div>
+              <div class="tb"><code>GET /api/__alias__/state</code> returned 404. Check the handler export in <code>app/api/__alias__/route.ts</code>. Shown in dev only.</div>
+            </div>
+          </div>
+          <div class="toast-actions"><span class="btn">Open setup docs</span><span class="btn ghost">Dismiss</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR-02</b> provider · mint failed → retry</div>
+      <div class="host tall">
+        <div class="toast">
+          <div class="toast-head">
+            <span class="errdot">!</span>
+            <div>
+              <div class="tt">Switch failed</div>
+              <div class="tb">The auth provider rejected the session mint. You are still <b style="color:#b0aea6">You</b> — nothing changed.</div>
+            </div>
+          </div>
+          <div class="toast-actions"><span class="btn">Retry switch</span><span class="btn ghost">Details</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR-03</b> seed · scenario threw (shows scenario id, dev sees detail)</div>
+      <div class="host tall">
+        <div class="toast">
+          <div class="toast-head">
+            <span class="errdot">!</span>
+            <div>
+              <div class="tt">Switch failed while seeding</div>
+              <div class="tb">Scenario <code>org-empty</code> threw during seeding. The full error is in your dev server console.</div>
+            </div>
+          </div>
+          <div class="toast-actions"><span class="btn">Retry switch</span><span class="btn ghost">Show error</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR-04</b> network · offline / timeout</div>
+      <div class="host tall">
+        <div class="toast">
+          <div class="toast-head">
+            <span class="errdot">!</span>
+            <div>
+              <div class="tt">Switch timed out</div>
+              <div class="tb">Couldn’t reach the dev server. Check that it’s still running, then retry.</div>
+            </div>
+          </div>
+          <div class="toast-actions"><span class="btn">Retry switch</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR-05</b> intent-expired · surfaced only if auto-refresh fails</div>
+      <div class="host tall">
+        <div class="toast">
+          <div class="toast-head">
+            <span class="errdot">!</span>
+            <div>
+              <div class="tt">That switch expired</div>
+              <div class="tb">The signed switch intent timed out and auto-refresh failed. Retry to mint a fresh one.</div>
+            </div>
+          </div>
+          <div class="toast-actions"><span class="btn">Retry switch</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specimen">
+      <div class="specimen-label"><b>S-ERR banner variant</b> · same content inline when the panel is open (pattern decision, §9 Q2)</div>
+      <div class="panel">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="placeholder">Search personas…</span>
+          <span class="kbd">⌘⇧A</span>
+        </div>
+        <div class="divider"></div>
+        <div class="banner">
+          <div class="bt">Switch failed</div>
+          <div class="bb">The auth provider rejected the session mint. You are still You.</div>
+          <div class="bact"><span class="btn">Retry</span><span class="btn ghost">Details</span></div>
+        </div>
+        <div class="list" style="padding-top:2px">
+          <div class="group-label">Roles at Meridian</div>
+          <div class="row selected"><span class="avatar">PR</span><span class="name">Producer</span><span class="rolechip">producer</span><span class="spacer"></span></div>
+          <div class="row"><span class="avatar">CR</span><span class="name">Crew</span><span class="rolechip">crew</span><span class="spacer"></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="footer"><span class="exit disabled">Back to yourself</span><span class="spacer"></span><span class="copylink">Copy preview link</span></div>
+        <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= MOTION LEGEND ================= -->
+<div class="section">
+  <div class="section-title">Motion contract (ux-brief §6) — two springs only, mirror as the file's two Smart Animate settings</div>
+  <table class="motion-table">
+    <tr><th>Transition</th><th>Treatment</th><th>Spring / duration</th></tr>
+    <tr><td>Chip → panel</td><td>Container morph, radius 999→14, content cross-fade ±8px, ~30ms stagger</td><td class="mono-cell">soft · 380/32 · ~240ms</td></tr>
+    <tr><td>Persona step → state step</td><td>Chosen row morphs into input token (FLIP), lists slide ∓16px</td><td class="mono-cell">fast · 500/36 · ~180ms</td></tr>
+    <tr><td>Chip label change</td><td>Vertical text roll, mask-clipped</td><td class="mono-cell">~160ms ease-out</td></tr>
+    <tr><td>Failure</td><td>Chip shake 3×4px + warn tint; banner slides from input</td><td class="mono-cell">shake 240ms · tint soft</td></tr>
+    <tr><td>Reduced motion</td><td>Everything degrades to 80ms opacity fades</td><td class="mono-cell">80ms linear</td></tr>
+  </table>
+</div>
+
+</body>
+</html>

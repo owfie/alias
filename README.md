@@ -86,24 +86,29 @@ export default defineAliasConfig({
 
 Set the env vars (below), press **⌘⇧A**, and switch.
 
-## Vocabulary — two layers, mapped
+## Vocabulary — one layer, plain
 
-Code/config API stays plain and stable; user-facing UI wears the
-film-production brand. Never blur the two.
+One plain vocabulary everywhere: the words in code are the words in the UI.
+The product describes itself in clear, descriptive language — no metaphors to
+decode. (The film-production theme lives on only in the **demo app**, Backlot,
+where it's the fictional company, not the product's voice.)
 
-| Concept (code)                                     | Brand / UI term |
-|----------------------------------------------------|-----------------|
-| `persona`                                          | Stand-in        |
-| persona registry / switcher                        | **Cast**        |
-| `scenario` (named seed state)                      | Setup           |
-| `scene` = `route + persona + scenario` (deep link) | **Call sheet**  |
-| one route × N personas (phase 2)                   | **Coverage**    |
-| visual regression (phase 2)                        | **Continuity**  |
-| per-build diff digest (phase 2)                    | **Dailies**     |
-| staging/preview env                                | Backlot         |
-| the logo mark                                      | **Slate** (clapperboard) |
+| Concept (code)                                     | UI term / copy        |
+|----------------------------------------------------|-----------------------|
+| `persona`                                          | Persona               |
+| persona registry / switcher                        | Personas (panel), "Switch persona" |
+| `scenario` (named seed state)                      | Scenario ("state" in helper copy)  |
+| `scene` = `route + persona + scenario` (deep link) | **Preview link**      |
+| one route × N personas (phase 2)                   | **Coverage**          |
+| visual regression (phase 2)                        | Visual regressions    |
+| per-build diff digest (phase 2)                    | Build digest          |
+| staging/preview env                                | badge shows the real env name (`local`, `preview`, …) |
+| the logo mark                                      | the alias mark        |
 
-Config keys and TS types use the left column only.
+Config keys and TS types use the left column only. Legacy film terms
+(Stand-in, Cast, Setup, Call sheet, Rolling…, Dailies, Continuity, Slate)
+are retired from product UI as of 2026-07-12; `Overlay.tsx` copy still uses
+some of them until the 1b visual pass lands.
 
 ## Environment contract
 
@@ -189,8 +194,8 @@ pnpm check:prod-gate    # prod build is inert + bundle-clean
 
 1. **No one logs out/in manually to view a role.** If you had to, that's a bug
    or a missing persona — add one instead of hand-mutating data.
-2. **PRs carry call sheets.** Every PR that touches persona-visible UI includes
-   call-sheet links for each affected persona (see the PR template).
+2. **PRs carry preview links.** Every PR that touches persona-visible UI
+   includes preview links for each affected persona (see the PR template).
 3. **Every papercut gets a line in [FRICTION.md](./FRICTION.md)** — date, what
    hurt, severity. That file is the v0.1 roadmap.
 

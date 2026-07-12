@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>alias overlay — motion prototype (§6)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: #f7f6f3; min-height: 100vh;
+  }
+  .mono { font-family: ui-monospace,'SF Mono',Menlo,monospace; }
+
+  /* fake host page */
+  .host-content { padding: 56px 64px; max-width: 720px; color:#3d3c39; }
+  .host-content h1 { font-size: 20px; color:#22211f; letter-spacing:-0.01em; }
+  .host-content p { font-size: 13px; line-height: 1.7; color:#7a7973; margin-top: 12px; max-width: 460px; }
+  .host-content .kbdhint { display:inline-block; margin-top:18px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px; color:#4a4945; border:1px solid #d8d6d0; border-radius:6px; padding:5px 9px; background:#fff; }
+  .controls { margin-top: 28px; display:flex; gap:8px; }
+  .controls button {
+    font: inherit; font-size:12px; color:#4a4945; background:#fff; border:1px solid #d8d6d0;
+    border-radius:7px; padding:7px 12px; cursor:pointer;
+  }
+  .controls button:hover { background:#f0efec; }
+
+  /* ============ the overlay container: ONE morphing surface ============ */
+  #overlay {
+    position: fixed; right: 24px; bottom: 24px;
+    background: #131312; border: 1px solid #2e2d2b;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.26);
+    overflow: hidden;
+    width: 96px; height: 36px; border-radius: 18px;   /* set by JS */
+    will-change: width, height, border-radius;
+  }
+  #overlay.error-tint { border-color:#5c3428; }
+  .layer { position:absolute; inset:0; }
+
+  /* chip layer */
+  #chipLayer { display:flex; align-items:center; gap:8px; padding:0 14px 0 11px; height:36px; white-space:nowrap; }
+  #chipLayer .labelmask { overflow:hidden; height:16px; position:relative; }
+  #chipLayer .labelroll { display:flex; flex-direction:column; transition:none; }
+  #chipLayer .labelroll span { font-size:13px; font-weight:500; color:#f4f3ef; line-height:16px; }
+  #chipLayer .labelroll span.dim { color:#8f8e88; }
+  .dot { width:5px; height:5px; border-radius:50%; background:#f4f3ef; flex:none; }
+  .badge { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:9px; letter-spacing:0.08em; text-transform:uppercase; color:#8f8e88; border:1px solid #2e2d2b; border-radius:5px; padding:2px 5px; line-height:1; }
+
+  /* panel layer */
+  #panelLayer { display:flex; flex-direction:column; width:320px; color:#f4f3ef; font-size:13px; }
+  .search { display:flex; align-items:center; gap:10px; height:46px; padding:0 14px; flex:none; }
+  .search input {
+    all: unset; flex:1; font-size:13px; color:#f4f3ef; caret-color:#f4f3ef; min-width: 40px;
+  }
+  .search input::placeholder { color:#8f8e88; }
+  .kbd { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:#8f8e88; border:1px solid #2e2d2b; border-radius:5px; padding:3px 6px; line-height:1; }
+  .token {
+    display:none; align-items:center; gap:6px; background:#1b1b1a; border:1px solid #2e2d2b;
+    border-radius:7px; padding:4px 8px; font-size:12px; font-weight:500; line-height:1; flex:none;
+    transform-origin:left center;
+  }
+  .token .x { color:#8f8e88; font-size:11px; }
+  .divider { height:1px; background:#232321; flex:none; }
+  .listwrap { position:relative; overflow:hidden; flex:1; }
+  .list { position:absolute; inset:0; padding:4px 6px 8px; overflow-y:auto; }
+  .group-label { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:9.5px; letter-spacing:0.09em; text-transform:uppercase; color:#8f8e88; padding:12px 10px 6px; }
+  .row { display:flex; align-items:center; gap:9px; height:38px; padding:0 8px; border-radius:8px; cursor:pointer; }
+  .row.selected { background:#1b1b1a; }
+  .avatar { width:22px; height:22px; border-radius:50%; flex:none; background:#1b1b1a; border:1px solid #2e2d2b; display:flex; align-items:center; justify-content:center; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:9px; color:#8f8e88; }
+  .row .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rolechip { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:9px; letter-spacing:0.05em; text-transform:uppercase; color:#8f8e88; border:1px solid #2e2d2b; border-radius:5px; padding:2px 5px; line-height:1; flex:none; }
+  .states { color:#8f8e88; font-size:11px; flex:none; }
+  .scenario-tag { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:10px; color:#8f8e88; flex:none; }
+  .miss { padding:28px 20px; text-align:center; color:#8f8e88; font-size:12px; display:none; }
+  .footer { display:flex; align-items:center; height:40px; padding:0 14px; gap:12px; flex:none; }
+  .footer .exit { font-size:12px; color:#8f8e88; opacity:0.45; }
+  .footer .exit.enabled { color:#f4f3ef; opacity:1; cursor:pointer; }
+  .footer .spacer { flex:1; }
+  .footer .copylink { font-size:12px; color:#f4f3ef; cursor:pointer; }
+  .microfooter { display:flex; align-items:center; padding:0 14px 10px; gap:8px; flex:none; }
+  .microfooter .audit { font-size:10px; color:#6d6c66; }
+  .microfooter .spacer { flex:1; }
+
+  /* error banner */
+  #banner {
+    margin:8px 10px 2px; padding:10px 12px; border-radius:9px; background:#1d1512; border:1px solid #5c3428;
+    display:none; flex:none;
+  }
+  #banner .bt { font-size:12px; font-weight:500; color:#eab7a2; }
+  #banner .bb { font-size:11px; color:#a08579; margin-top:3px; line-height:1.45; }
+  #banner .bact { margin-top:8px; display:flex; gap:10px; }
+  .btn { font-size:11.5px; font-weight:500; color:#f4f3ef; background:#1b1b1a; border:1px solid #2e2d2b; border-radius:7px; padding:6px 11px; cursor:pointer; display:inline-block; }
+  .btn.ghost { background:transparent; border-color:transparent; color:#8f8e88; }
+
+  @keyframes shake {
+    0%,100% { transform:translateX(0); }
+    16% { transform:translateX(-4px); } 33% { transform:translateX(4px); }
+    50% { transform:translateX(-4px); } 66% { transform:translateX(4px); } 83% { transform:translateX(-2px); }
+  }
+  #overlay.shaking { animation: shake 240ms linear; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #overlay { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="host-content">
+  <h1>alias overlay — motion prototype</h1>
+  <p>The chip and panel are one continuous surface (ux-brief §6). Two springs only:
+     <span class="mono">soft 380/32</span> for the container morph, <span class="mono">fast 500/36</span> for the step slide.
+     Everything else is a cross-fade or a masked text roll.</p>
+  <span class="kbdhint">⌘⇧A open · type to filter · ↑↓ · Enter switch / advance · Backspace pop step · Esc pop / close</span>
+  <div class="controls">
+    <button id="btnFail">Simulate failed switch</button>
+    <button id="btnReset">Reset to self</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="layer" id="chipLayer">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style="flex:none">
+      <path d="M7 1v12M2 3.5l10 7M12 3.5l-10 7" stroke="#f4f3ef" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <span class="dot" id="chipDot" style="display:none"></span>
+    <div class="labelmask"><div class="labelroll" id="labelRoll"><span>You</span></div></div>
+    <span class="badge" id="chipBadge" style="display:none">local</span>
+  </div>
+
+  <div class="layer" id="panelLayer" style="opacity:0; pointer-events:none">
+    <div class="search">
+      <svg id="searchIcon" width="14" height="14" viewBox="0 0 14 14" fill="none" style="flex:none"><circle cx="6" cy="6" r="4.4" stroke="#8f8e88" stroke-width="1.5"/><path d="M9.5 9.5L13 13" stroke="#8f8e88" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span class="token" id="token">Founder <span class="x">×</span></span>
+      <input id="searchInput" placeholder="Search personas…" autocomplete="off">
+      <span class="kbd">⌘⇧A</span>
+    </div>
+    <div class="divider"></div>
+    <div id="banner">
+      <div class="bt">Switch failed</div>
+      <div class="bb">The auth provider rejected the session mint. You are still You.</div>
+      <div class="bact"><span class="btn" id="bannerRetry">Retry</span><span class="btn ghost" id="bannerDismiss">Dismiss</span></div>
+    </div>
+    <div class="listwrap">
+      <div class="list" id="list"></div>
+      <div class="miss" id="miss"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="footer">
+      <span class="exit" id="exitBtn">Back to yourself</span>
+      <span class="spacer"></span>
+      <span class="copylink" id="copyBtn">Copy preview link</span>
+    </div>
+    <div class="microfooter"><span class="audit">Switches are logged</span><span class="spacer"></span><span class="badge">local</span></div>
+  </div>
+</div>
+
+<script>
+/* ---------- data (examples/playground/src/alias.config.ts) ---------- */
+const PERSONAS = [
+  { g:'Billing states', a:'TR', n:'Trial user · day 13 · no card' },
+  { g:'Billing states', a:'EX', n:'Pro · expired card' },
+  { g:'Billing states', a:'SF', n:'Pro · all seats filled' },
+  { g:'Roles at Meridian', a:'OW', n:'Owner · Meridian', role:'owner' },
+  { g:'Roles at Meridian', a:'PR', n:'Producer · Meridian', role:'producer' },
+  { g:'Roles at Meridian', a:'CR', n:'Crew · Meridian', role:'crew' },
+  { g:'Roles at Meridian', a:'CL', n:'Client viewer · Meridian', role:'client' },
+  { g:'Onboarding', a:'NO', n:'New owner · mid-onboarding' },
+  { g:'Founders', a:'FO', n:'Founder', states:[
+      { n:'Day zero', tag:'org-empty' }, { n:'Year one', tag:'org-established' } ] },
+  { g:'Fresh starts', a:'NE', n:'New org · empty state' },
+];
+
+/* ---------- spring engine: §6 contract, two springs only ---------- */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SOFT = { stiffness:380, damping:32 };
+const FAST = { stiffness:500, damping:36 };
+function spring(from, to, {stiffness, damping}, onUpdate, onDone) {
+  if (REDUCED) { onUpdate(to); onDone && onDone(); return; }
+  let x = from, v = 0, last = performance.now();
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 1/30); last = now;
+    const a = -stiffness * (x - to) - damping * v;
+    v += a * dt; x += v * dt;
+    if (Math.abs(x - to) < 0.05 && Math.abs(v) < 0.05) { onUpdate(to); onDone && onDone(); return; }
+    onUpdate(x); requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- container morph: chip <-> panel ---------- */
+const overlay = document.getElementById('overlay');
+const chipLayer = document.getElementById('chipLayer');
+const panelLayer = document.getElementById('panelLayer');
+const searchInput = document.getElementById('searchInput');
+const CHIP = { w:0, h:36, r:18 };   /* w measured */
+const PANEL = { w:320, h:520, r:14 };
+let open = false, step = 1, activePersona = null, activeState = null, sel = 0;
+
+function measureChip() {
+  chipLayer.style.width='max-content';
+  CHIP.w = Math.ceil(chipLayer.getBoundingClientRect().width);
+  chipLayer.style.width='';
+}
+function applyBox(t) { /* t: 0=chip 1=panel */
+  const w = CHIP.w + (PANEL.w - CHIP.w) * t;
+  const h = CHIP.h + (PANEL.h - CHIP.h) * t;
+  const r = CHIP.r + (PANEL.r - CHIP.r) * t;
+  overlay.style.width = w+'px'; overlay.style.height = h+'px'; overlay.style.borderRadius = r+'px';
+  chipLayer.style.opacity = Math.max(0, 1 - t*2.2);
+  chipLayer.style.transform = `translateY(${-8*t}px)`;
+  panelLayer.style.opacity = Math.max(0, (t-0.35)/0.65);
+  panelLayer.style.transform = `translateY(${8*(1-t)}px)`;
+}
+let boxT = 0;
+function setOpen(next) {
+  if (next === open) return;
+  open = next;
+  panelLayer.style.pointerEvents = open ? 'auto' : 'none';
+  chipLayer.style.pointerEvents = open ? 'none' : 'auto';
+  spring(boxT, open?1:0, SOFT, t => { boxT=t; applyBox(t); },
+    () => { if (open) searchInput.focus(); });
+  if (!open) { toStep(1, true); searchInput.value=''; renderList(''); }
+}
+
+/* ---------- list rendering (step 1: personas, step 2: states) ---------- */
+const list = document.getElementById('list');
+const miss = document.getElementById('miss');
+const token = document.getElementById('token');
+const searchIcon = document.getElementById('searchIcon');
+function rowsForStep(q) {
+  q = q.toLowerCase();
+  if (step === 1) return PERSONAS.filter(p => (p.n+' '+p.g+' '+(p.role||'')).toLowerCase().includes(q));
+  return activePersona.states.filter(s => s.n.toLowerCase().includes(q));
+}
+function renderList(q) {
+  const rows = rowsForStep(q);
+  sel = Math.min(sel, Math.max(0, rows.length-1));
+  list.innerHTML = ''; miss.style.display = rows.length ? 'none' : 'block';
+  list.style.display = rows.length ? 'block' : 'none';
+  if (!rows.length) {
+    miss.textContent = step===1 ? `No personas match “${q}”` : `No states match “${q}”`;
+    return;
+  }
+  let lastGroup = null;
+  rows.forEach((r, i) => {
+    if (step===1 && r.g !== lastGroup) {
+      lastGroup = r.g;
+      const gl = document.createElement('div'); gl.className='group-label'; gl.textContent=r.g; list.appendChild(gl);
+    } else if (step===2 && i===0) {
+      const gl = document.createElement('div'); gl.className='group-label'; gl.textContent='State · seeded on switch'; list.appendChild(gl);
+    }
+    const el = document.createElement('div');
+    el.className = 'row' + (i===sel ? ' selected' : '');
+    el.innerHTML = step===1
+      ? `<span class="avatar">${r.a}</span><span class="name">${r.n}</span>`
+        + (r.role ? `<span class="rolechip">${r.role}</span>` : '')
+        + (r.states ? `<span class="states">${r.states.length} states ›</span>` : '')
+      : `<span class="avatar" style="border:none;background:transparent">${activeState===r.n?'✓':''}</span><span class="name">${r.n}</span><span class="scenario-tag">${r.tag}</span>`;
+    el.onmouseenter = () => { sel=i; renderList(searchInput.value); };
+    el.onclick = () => choose(rows[i]);
+    list.appendChild(el);
+  });
+}
+
+/* ---------- step slide (fast spring, list ∓16px, token FLIP-ish) ---------- */
+function toStep(n, instant) {
+  if (n === step) return;
+  step = n; sel = 0; searchInput.value = '';
+  token.style.display = step===2 ? 'inline-flex' : 'none';
+  searchIcon.style.display = step===2 ? 'none' : 'block';
+  searchInput.placeholder = step===2 ? 'Search states…' : 'Search personas…';
+  document.getElementById('exitBtn').textContent = step===2 ? '‹ Back to personas' : 'Back to yourself';
+  renderList('');
+  if (instant || REDUCED) return;
+  const dir = step===2 ? 1 : -1;
+  spring(0, 1, FAST, t => {
+    list.style.transform = `translateX(${16*dir*(1-t)}px)`;
+    list.style.opacity = t;
+    if (step===2) { token.style.transform = `scale(${0.92+0.08*t})`; token.style.opacity = t; }
+  }, () => { list.style.transform=''; list.style.opacity=''; });
+}
+
+/* ---------- chip label roll (160ms masked roll) ---------- */
+const labelRoll = document.getElementById('labelRoll');
+function rollLabel(text, dim) {
+  const old = labelRoll.firstElementChild;
+  const next = document.createElement('span');
+  next.textContent = text; if (dim) next.className='dim';
+  labelRoll.appendChild(next);
+  if (REDUCED) { old.remove(); return; }
+  labelRoll.animate([{transform:'translateY(0)'},{transform:'translateY(-16px)'}],
+    {duration:160, easing:'cubic-bezier(0.2,0.7,0.3,1)'}).onfinish = () => {
+    old.remove(); labelRoll.style.transform='';
+  };
+  setTimeout(measureChip, 170);
+}
+
+/* ---------- choose / switch / fail ---------- */
+function choose(item) {
+  if (step===1) {
+    if (item.states && item.states.length > 1) { activePersona = item; toStep(2); return; }
+    performSwitch(item.n, null);
+  } else {
+    performSwitch(activePersona.n, item.n);
+  }
+}
+function performSwitch(name, stateName) {
+  setOpen(false);
+  rollLabel('Switching…', true);
+  setTimeout(() => {
+    document.getElementById('chipDot').style.display='block';
+    document.getElementById('chipBadge').style.display='inline-block';
+    document.getElementById('exitBtn').classList.add('enabled');
+    activeState = stateName;
+    rollLabel(stateName ? `${name} · ${stateName}` : name, false);
+  }, 900);
+}
+function failSwitch() {
+  setOpen(false);
+  rollLabel('Switching…', true);
+  setTimeout(() => {
+    rollLabel('You', false);
+    overlay.classList.add('shaking','error-tint');
+    setTimeout(()=>overlay.classList.remove('shaking'), 260);
+    setOpen(true);
+    document.getElementById('banner').style.display='block';
+  }, 700);
+}
+function resetSelf() {
+  document.getElementById('chipDot').style.display='none';
+  document.getElementById('chipBadge').style.display='none';
+  document.getElementById('exitBtn').classList.remove('enabled');
+  overlay.classList.remove('error-tint');
+  document.getElementById('banner').style.display='none';
+  activeState = null; rollLabel('You', false);
+}
+
+/* ---------- wiring ---------- */
+overlay.addEventListener('click', e => { if (!open) setOpen(true); });
+document.getElementById('btnFail').onclick = failSwitch;
+document.getElementById('btnReset').onclick = resetSelf;
+document.getElementById('bannerDismiss').onclick = () => {
+  document.getElementById('banner').style.display='none'; overlay.classList.remove('error-tint');
+};
+document.getElementById('bannerRetry').onclick = () => {
+  document.getElementById('banner').style.display='none'; overlay.classList.remove('error-tint');
+  performSwitch('Producer · Meridian', null);
+};
+searchInput.addEventListener('input', () => { sel=0; renderList(searchInput.value); });
+document.addEventListener('keydown', e => {
+  if ((e.metaKey||e.ctrlKey) && e.shiftKey && e.code==='KeyA') { e.preventDefault(); setOpen(!open); return; }
+  if (!open) return;
+  const rows = rowsForStep(searchInput.value);
+  if (e.key==='ArrowDown') { e.preventDefault(); sel=Math.min(sel+1, rows.length-1); renderList(searchInput.value); }
+  if (e.key==='ArrowUp')   { e.preventDefault(); sel=Math.max(sel-1, 0); renderList(searchInput.value); }
+  if (e.key==='Enter' && rows[sel]) { e.preventDefault(); choose(rows[sel]); }
+  if (e.key==='Backspace' && !searchInput.value && step===2) { e.preventDefault(); toStep(1); }
+  if (e.key==='Escape') { e.preventDefault(); step===2 ? toStep(1) : setOpen(false); }
+});
+
+measureChip(); applyBox(0); renderList('');
+</script>
+</body>
+</html>
