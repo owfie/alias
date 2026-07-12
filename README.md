@@ -200,9 +200,16 @@ pnpm check:prod-gate    # prod build is inert + bundle-clean
 packages/core              @alias-is/core — pipeline, guards, audit, types
 packages/next              @alias-is/next — handler, provider, switcher overlay
 packages/adapter-supabase  @alias-is/adapter-supabase
+packages/adapter-mock      @alias-is/adapter-mock — in-memory adapter, zero setup
 examples/playground        Backlot: Next 15 + Supabase local stack dogfood app
+examples/overlay-lab       overlay iteration lab on the mock adapter (:3220)
 e2e                        Playwright specs
+docs/                      one-pager feature specs
 ```
+
+See [ROADMAP.md](./ROADMAP.md) for what's now / next / later / explicitly-not,
+and [CONTRIBUTING.md](./CONTRIBUTING.md) for house rules — the load-bearing
+one: a PR that changes behavior updates the relevant doc in the same PR.
 
 > npm note: the bare name `alias` is taken; packages are scoped `@alias-is/*`.
 > If that scope is unavailable at publish time, pick one scope and use it
