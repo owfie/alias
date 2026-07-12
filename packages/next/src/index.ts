@@ -6,7 +6,7 @@ export {
   type Persona,
   type AuditRecord,
   type AuthAdapter,
-} from '@alias/core'
+} from '@alias-is/core'
 // Client components re-exported through a real module edge so the built
 // client chunk keeps its "use client" directive.
 export { AliasProvider, AliasSwitcher, type AliasClientOptions, type AliasCorner } from './client.js'

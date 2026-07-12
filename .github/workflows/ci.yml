@@ -42,7 +42,7 @@ jobs:
           supabase start
 
       - name: Adapter integration tests
-        run: pnpm --filter @alias/adapter-supabase test:integration
+        run: pnpm --filter @alias-is/adapter-supabase test:integration
 
       - name: Install Playwright browsers
         working-directory: e2e

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { AliasProvider, AliasSwitcher } from '@alias/next'
+import { AliasProvider, AliasSwitcher } from '@alias-is/next'
 import '@/styles/globals.scss'
 
 export const metadata: Metadata = {

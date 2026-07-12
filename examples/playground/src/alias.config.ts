@@ -1,5 +1,5 @@
-import { defineAliasConfig, definePersona } from '@alias/next'
-import { supabaseAdapter } from '@alias/adapter-supabase'
+import { defineAliasConfig, definePersona } from '@alias-is/next'
+import { supabaseAdapter } from '@alias-is/adapter-supabase'
 import { ensureOrgMembership, seeds } from '@/lib/seeds'
 
 export default defineAliasConfig({

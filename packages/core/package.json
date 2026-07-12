@@ -1,5 +1,5 @@
 {
-  "name": "@alias/core",
+  "name": "@alias-is/core",
   "version": "0.1.0",
   "description": "alias core — provider-agnostic persona switch pipeline, guards, audit, return-session handling.",
   "license": "MIT",

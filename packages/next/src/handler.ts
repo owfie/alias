@@ -1,4 +1,4 @@
-import type { AliasConfig, AuditAction, CookieArtifact } from '@alias/core'
+import type { AliasConfig, AuditAction, CookieArtifact } from '@alias-is/core'
 import {
   ACTIVE_COOKIE,
   AliasError,
@@ -13,7 +13,7 @@ import {
   resolveConfig,
   runGuards,
   verifyCallSheetToken,
-} from '@alias/core'
+} from '@alias-is/core'
 
 export interface AliasHandler {
   GET: (req: Request) => Promise<Response>
@@ -48,7 +48,7 @@ async function readJsonBody(req: Request): Promise<Record<string, unknown>> {
  *   // app/api/%5F_alias__/[...op]/route.ts   → serves /api/__alias__/*
  *   // (%5F = encoded "_": a literal __alias__ folder is App-Router-private
  *   // and the route would silently never register)
- *   import { createAliasHandler } from '@alias/next'
+ *   import { createAliasHandler } from '@alias-is/next'
  *   import config from '@/alias.config'
  *   export const { GET, POST } = createAliasHandler(config)
  *

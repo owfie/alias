@@ -13,9 +13,9 @@
     "check:prod-gate": "node scripts/check-prod-gate.mjs"
   },
   "dependencies": {
-    "@alias/adapter-supabase": "workspace:*",
-    "@alias/core": "workspace:*",
-    "@alias/next": "workspace:*",
+    "@alias-is/adapter-supabase": "workspace:*",
+    "@alias-is/core": "workspace:*",
+    "@alias-is/next": "workspace:*",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.110.0",
     "next": "15.5.20",

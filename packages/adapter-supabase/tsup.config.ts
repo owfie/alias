@@ -7,5 +7,5 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   target: 'es2022',
-  external: ['@alias/core', '@supabase/ssr', '@supabase/supabase-js'],
+  external: ['@alias-is/core', '@supabase/ssr', '@supabase/supabase-js'],
 })

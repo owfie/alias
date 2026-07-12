@@ -1,5 +1,5 @@
 {
-  "name": "@alias/next",
+  "name": "@alias-is/next",
   "version": "0.1.0",
   "description": "alias Next.js App Router bindings — route handler, <AliasProvider>, <AliasSwitcher> overlay.",
   "license": "MIT",
@@ -26,7 +26,7 @@
     "typecheck": "node scripts/build-css.mjs && tsc --noEmit"
   },
   "dependencies": {
-    "@alias/core": "workspace:*",
+    "@alias-is/core": "workspace:*",
     "jose": "^6.2.3"
   },
   "peerDependencies": {

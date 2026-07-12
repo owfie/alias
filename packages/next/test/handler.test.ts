@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AuthAdapter } from '@alias/core'
+import type { AuthAdapter } from '@alias-is/core'
 import { createAliasHandler } from '../src/handler.js'
 
 const adapter: AuthAdapter = {

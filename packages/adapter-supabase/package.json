@@ -1,5 +1,5 @@
 {
-  "name": "@alias/adapter-supabase",
+  "name": "@alias-is/adapter-supabase",
   "version": "0.1.0",
   "description": "alias auth adapter for Supabase — mints genuine GoTrue sessions that survive middleware and RLS.",
   "license": "MIT",
@@ -23,7 +23,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@alias/core": "workspace:*"
+    "@alias-is/core": "workspace:*"
   },
   "peerDependencies": {
     "@supabase/ssr": ">=0.5.0",

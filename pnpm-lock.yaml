@@ -26,13 +26,13 @@ importers:
 
   examples/playground:
     dependencies:
-      '@alias/adapter-supabase':
+      '@alias-is/adapter-supabase':
         specifier: workspace:*
         version: link:../../packages/adapter-supabase
-      '@alias/core':
+      '@alias-is/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@alias/next':
+      '@alias-is/next':
         specifier: workspace:*
         version: link:../../packages/next
       '@supabase/ssr':
@@ -69,7 +69,7 @@ importers:
 
   packages/adapter-supabase:
     dependencies:
-      '@alias/core':
+      '@alias-is/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -113,7 +113,7 @@ importers:
 
   packages/next:
     dependencies:
-      '@alias/core':
+      '@alias-is/core':
         specifier: workspace:*
         version: link:../core
       jose:

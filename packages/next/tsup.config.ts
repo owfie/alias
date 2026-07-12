@@ -10,7 +10,7 @@ export default defineConfig([
     sourcemap: true,
     target: 'es2022',
     clean: true,
-    external: ['./client.js', '@alias/core', 'next', 'react', 'react-dom'],
+    external: ['./client.js', '@alias-is/core', 'next', 'react', 'react-dom'],
   },
   {
     // Client surface: AliasProvider / AliasSwitcher. The overlay stays behind a
@@ -23,6 +23,6 @@ export default defineConfig([
     target: 'es2022',
     splitting: true,
     banner: { js: '"use client";' },
-    external: ['@alias/core', 'next', 'react', 'react-dom'],
+    external: ['@alias-is/core', 'next', 'react', 'react-dom'],
   },
 ])

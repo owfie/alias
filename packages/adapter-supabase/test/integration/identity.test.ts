@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
-import type { AdapterCtx, Persona, ResolvedConfig } from '@alias/core'
+import type { AdapterCtx, Persona, ResolvedConfig } from '@alias-is/core'
 import { supabaseAdapter } from '../../src/index.js'
 
 const URL_LOCAL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:55321'

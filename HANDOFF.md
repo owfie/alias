@@ -22,7 +22,7 @@ _Last updated: 2026-07-06. v0 is complete, pushed, and CI is green._
 
 ## Todos, in order
 
-1. **Claim the npm scope.** Registry has zero `@alias/*` packages and no
+1. **Claim the npm scope.** Registry has zero `@alias-is/*` packages and no
    `alias` user, but org availability needs a logged-in check at
    npmjs.com → Add Organization. If taken: pick ONE alternate scope, rename
    across `packages/*/package.json`, README, and imports in one commit.
@@ -39,10 +39,10 @@ _Last updated: 2026-07-06. v0 is complete, pushed, and CI is green._
    Verified live in the playground (both causes + StrictMode dedup).
 5. **Publish pipeline** (after 1): changesets or manual `pnpm publish -r`
    dry-run; `"files"` and exports maps are already publish-ready.
-6. **Auth.js adapter** (`@alias/adapter-authjs`) — phase 2 starts here; it
+6. **Auth.js adapter** (`@alias-is/adapter-authjs`) — phase 2 starts here; it
    validates the `ensureIdentity → mintSession` reduction on a second
    provider. Self-signed session encode + cookie chunking. Nothing
-   provider-specific may enter `@alias/core`.
+   provider-specific may enter `@alias-is/core`.
 7. **Coverage view** (one route × N personas side-by-side). The pro-plan
    billing bug (see FRICTION 2026-07-06) is the motivating exhibit;
    `performSwitch` + headless render is the substrate.

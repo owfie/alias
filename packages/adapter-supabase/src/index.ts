@@ -8,8 +8,8 @@ import type {
   Identity,
   Persona,
   SessionArtifacts,
-} from '@alias/core'
-import { AliasError, parseCookieHeader } from '@alias/core'
+} from '@alias-is/core'
+import { AliasError, parseCookieHeader } from '@alias-is/core'
 
 export interface SupabaseAdapterOptions {
   /** Defaults to NEXT_PUBLIC_SUPABASE_URL. */

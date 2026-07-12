@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Persona, SeedCtx } from '@alias/core'
+import type { Persona, SeedCtx } from '@alias-is/core'
 
 /**
  * Scenario seeds — developer-owned (inversion of control). alias never touches

@@ -29,14 +29,14 @@ Everything — the switcher, deep links, seeding, audit — is built on it.
 ## Install (three files, two packages)
 
 ```bash
-pnpm add @alias/next @alias/adapter-supabase
+pnpm add @alias-is/next @alias-is/adapter-supabase
 ```
 
 **1. Wrap your root layout:**
 
 ```tsx
 // app/layout.tsx
-import { AliasProvider, AliasSwitcher } from '@alias/next'
+import { AliasProvider, AliasSwitcher } from '@alias-is/next'
 
 export default function RootLayout({ children }) {
   return (
@@ -53,7 +53,7 @@ treats plain `_`-prefixed folders as private and would not register the route):
 
 ```ts
 // app/api/%5F_alias__/[...op]/route.ts   → serves /api/__alias__/*
-import { createAliasHandler } from '@alias/next'
+import { createAliasHandler } from '@alias-is/next'
 import config from '@/alias.config'
 
 export const { GET, POST } = createAliasHandler(config)
@@ -63,8 +63,8 @@ export const { GET, POST } = createAliasHandler(config)
 
 ```ts
 // alias.config.ts
-import { defineAliasConfig, definePersona } from '@alias/next'
-import { supabaseAdapter } from '@alias/adapter-supabase'
+import { defineAliasConfig, definePersona } from '@alias-is/next'
+import { supabaseAdapter } from '@alias-is/adapter-supabase'
 
 export default defineAliasConfig({
   adapter: supabaseAdapter({ /* url/keys read from env */ }),
@@ -160,10 +160,10 @@ interface AuthAdapter {
 }
 ```
 
-`@alias/adapter-supabase` performs a real server-side password grant *through
+`@alias-is/adapter-supabase` performs a real server-side password grant *through
 `@supabase/ssr`'s own cookie writer*, so names, chunking, and encoding always
 match whatever version your app runs. Nothing provider-specific lives in
-`@alias/core` — Auth.js and Clerk adapters are the designed next steps.
+`@alias-is/core` — Auth.js and Clerk adapters are the designed next steps.
 
 ## Run the playground (Backlot)
 
@@ -197,13 +197,13 @@ pnpm check:prod-gate    # prod build is inert + bundle-clean
 ## Repository layout
 
 ```
-packages/core              @alias/core — pipeline, guards, audit, types
-packages/next              @alias/next — handler, provider, switcher overlay
-packages/adapter-supabase  @alias/adapter-supabase
+packages/core              @alias-is/core — pipeline, guards, audit, types
+packages/next              @alias-is/next — handler, provider, switcher overlay
+packages/adapter-supabase  @alias-is/adapter-supabase
 examples/playground        Backlot: Next 15 + Supabase local stack dogfood app
 e2e                        Playwright specs
 ```
 
-> npm note: the bare name `alias` is taken; packages are scoped `@alias/*`.
+> npm note: the bare name `alias` is taken; packages are scoped `@alias-is/*`.
 > If that scope is unavailable at publish time, pick one scope and use it
 > consistently. There is deliberately no global `alias` bin (shell builtin).

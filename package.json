@@ -6,9 +6,9 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm --filter \"@alias/*\" build",
+    "build": "pnpm --filter \"@alias-is/*\" build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter \"@alias/*\" test",
+    "test": "pnpm --filter \"@alias-is/*\" test",
     "dev": "pnpm build && pnpm --filter playground stack:ensure && pnpm --filter playground dev",
     "playground:reset": "pnpm --filter playground db:reset",
     "e2e": "pnpm --filter alias-e2e test",
