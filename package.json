@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter \"@alias-is/*\" test",
     "dev": "pnpm build && pnpm --filter playground stack:ensure && pnpm --filter playground dev",
+    "dev:lab": "pnpm build && pnpm --filter overlay-lab dev",
     "playground:reset": "pnpm --filter playground db:reset",
     "e2e": "pnpm --filter alias-e2e test",
     "check:prod-gate": "pnpm --filter playground check:prod-gate"

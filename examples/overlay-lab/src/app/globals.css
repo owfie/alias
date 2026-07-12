@@ -1,0 +1,97 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: #fafaf7;
+  color: #1c1b16;
+  line-height: 1.55;
+}
+
+main.lab-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 64px 24px 160px;
+}
+
+.lab-page h1 {
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.lab-page p.lede {
+  color: #6d6c64;
+  margin: 0 0 32px;
+}
+
+.lab-card {
+  background: #fff;
+  border: 1px solid #e4e2da;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+
+.lab-card h2 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.lab-card p {
+  margin: 0;
+  color: #6d6c64;
+  font-size: 14px;
+}
+
+/* Lab control strip — host-page chrome, deliberately OUTSIDE the shadow root,
+   pinned opposite the overlay's default corner. */
+.lab-controls {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 2147483000;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: #17160f;
+  color: #f4f3ef;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  max-width: min(520px, calc(100vw - 32px));
+}
+
+.lab-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.lab-controls select {
+  font: inherit;
+  background: #2a2921;
+  color: inherit;
+  border: 1px solid #444237;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.lab-controls nav {
+  display: inline-flex;
+  gap: 8px;
+  padding-left: 8px;
+  border-left: 1px solid #444237;
+}
+
+.lab-controls nav a {
+  color: #b9b7ac;
+}
+
+.lab-controls nav a[data-current='true'] {
+  color: #fff;
+  font-weight: 600;
+}

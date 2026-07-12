@@ -31,6 +31,9 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Overlay lab build (exercises the from-source webpack alias)
+        run: pnpm --filter overlay-lab build
+
       - uses: supabase/setup-cli@v1
         with:
           version: latest
