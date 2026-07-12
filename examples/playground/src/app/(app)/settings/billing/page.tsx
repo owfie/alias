@@ -1,6 +1,8 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getOrgContext } from '@/lib/data'
+import { planHasApprovals } from '@/lib/roles'
 import styles from './billing.module.scss'
 
 interface BillingState {
@@ -51,7 +53,31 @@ export default async function BillingPage() {
       ) : (
         <ProView billing={billing} />
       )}
+
+      {billing ? <PlanFeatures billing={billing} showInvoices={ctx.can.seeInvoices} /> : null}
     </section>
+  )
+}
+
+function PlanFeatures({ billing, showInvoices }: { billing: BillingState; showInvoices: boolean }) {
+  const approvals = planHasApprovals(billing.plan)
+  return (
+    <div className={styles.card} data-testid="plan-features">
+      <h2>What this plan includes</h2>
+      <ul className={styles.features}>
+        <li data-included="true">Productions board</li>
+        <li data-included={approvals} data-testid="feature-approvals">
+          Approval chains {approvals ? '' : '— Pro and up'}
+        </li>
+        <li data-included="true">{billing.seats} seat{billing.seats === 1 ? '' : 's'}</li>
+        <li data-included="true">Row-level security on every query</li>
+      </ul>
+      {showInvoices ? (
+        <Link href="/settings/invoices" className={styles.invoicesLink} data-testid="invoices-link">
+          View invoice history →
+        </Link>
+      ) : null}
+    </div>
   )
 }
 

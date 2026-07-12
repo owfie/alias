@@ -1,0 +1,91 @@
+@use '@/styles/mixins.scss' as m;
+
+.head {
+  margin-bottom: 22px;
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 26px;
+    letter-spacing: -0.015em;
+  }
+}
+
+.sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.table {
+  @include m.card;
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+
+  th {
+    @include m.label-caps;
+    text-align: left;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  td {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  tr[data-status='failed'] td {
+    background: var(--danger-bg);
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.status {
+  @include m.chip;
+
+  &[data-status='paid'] {
+    color: var(--ok);
+    border-color: var(--ok);
+  }
+
+  &[data-status='open'] {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+
+  &[data-status='failed'] {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+.empty {
+  @include m.card;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+
+  p {
+    margin: 0;
+  }
+}
+
+.blocked {
+  @include m.card;
+  border-style: dashed;
+  padding: 24px;
+  color: var(--muted);
+
+  p {
+    margin: 0;
+  }
+}

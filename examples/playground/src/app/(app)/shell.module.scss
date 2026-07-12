@@ -39,6 +39,12 @@
   @include m.chip;
 }
 
+.role {
+  @include m.chip;
+  border-style: dashed;
+  text-transform: capitalize;
+}
+
 .nav {
   display: flex;
   gap: 18px;

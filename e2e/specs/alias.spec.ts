@@ -59,7 +59,7 @@ test('the full alias journey: switch, RLS proof, permission diff, exit, call she
 
   // 3. Permission diff: enterprise owner sees the danger action…
   await page.goto('/settings/billing')
-  await switchTo(page, /Enterprise admin/)
+  await switchTo(page, /Owner · Meridian/)
   await expect(page.getByTestId('billing-enterprise')).toBeVisible()
   await expect(page.getByTestId('danger-strike')).toBeVisible()
   await expect(page.getByTestId('billing-role')).toHaveText('owner')

@@ -12,16 +12,19 @@ export default async function ProjectsPage() {
   const supabase = await createClient()
   const { data: projects } = await supabase
     .from('projects')
-    .select('id, name, status, org:orgs(name)')
+    .select('id, name, status, client_visible, org:orgs(name)')
     .order('created_at', { ascending: true })
+
+  const isClient = ctx.role === 'client-viewer'
 
   return (
     <section>
       <header className={styles.head}>
         <h1>Productions</h1>
         <p className={styles.sub}>
-          Everything {ctx.org.name} has on the boards. Rows are scoped by row-level security —
-          not by the query.
+          {isClient
+            ? `Shared with you by ${ctx.org.name}. You see what the studio marked client-visible — RLS, not a filter.`
+            : `Everything ${ctx.org.name} has on the boards. Rows are scoped by row-level security — not by the query.`}
         </p>
       </header>
 
@@ -29,7 +32,14 @@ export default async function ProjectsPage() {
         <ul className={styles.list} data-testid="projects-list">
           {projects.map((p) => (
             <li key={p.id} className={styles.row}>
-              <span className={styles.rowName}>{p.name}</span>
+              <span className={styles.rowName}>
+                {p.name}
+                {p.client_visible ? (
+                  <span className={styles.clientChip} data-testid="client-chip">
+                    client
+                  </span>
+                ) : null}
+              </span>
               <span className={styles.status} data-status={p.status}>
                 {p.status.replace(/-/g, ' ')}
               </span>

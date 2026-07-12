@@ -37,6 +37,14 @@
 
 .rowName {
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clientChip {
+  @include m.chip;
+  border-style: dashed;
 }
 
 .status {

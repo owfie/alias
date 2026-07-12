@@ -1,8 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
+import { capabilities, type Capabilities, type Plan, type Role } from '@/lib/roles'
 
 export interface OrgContext {
   userEmail: string
-  role: 'owner' | 'admin' | 'member'
+  userId: string
+  role: Role
+  plan: Plan
+  can: Capabilities
   org: { id: string; slug: string; name: string }
 }
 
@@ -22,9 +26,24 @@ export async function getOrgContext(): Promise<OrgContext | null> {
     .maybeSingle()
   if (!membership?.org) return null
 
+  const org = membership.org as unknown as OrgContext['org']
+  const role = membership.role as Role
+
+  // Plan drives feature gating. billing_state reads are membership-scoped
+  // (only invoices are role-gated), so every role can resolve its plan.
+  const { data: billing } = await supabase
+    .from('billing_state')
+    .select('plan')
+    .eq('org_id', org.id)
+    .maybeSingle()
+  const plan = ((billing?.plan as Plan | undefined) ?? 'pro') satisfies Plan
+
   return {
     userEmail: user.email ?? user.id,
-    role: membership.role as OrgContext['role'],
-    org: membership.org as unknown as OrgContext['org'],
+    userId: user.id,
+    role,
+    plan,
+    can: capabilities(role, plan),
+    org,
   }
 }

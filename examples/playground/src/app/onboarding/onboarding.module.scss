@@ -1,0 +1,142 @@
+@use '@/styles/mixins.scss' as m;
+
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.card {
+  @include m.card;
+  width: min(560px, 100%);
+  padding: 28px 32px 32px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+}
+
+.mark {
+  flex: none;
+  width: 28px;
+  height: 20px;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(-55deg, var(--ink) 0 4px, var(--paper) 4px 8px) top / 100% 7px no-repeat,
+    var(--ink);
+}
+
+.progress {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rail {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    padding-top: 8px;
+    border-top: 3px solid var(--line);
+
+    &[data-state='done'] {
+      border-top-color: var(--ink);
+    }
+
+    &[data-state='current'] {
+      border-top-color: var(--ink);
+      color: var(--ink);
+    }
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+    font-weight: 400;
+    padding: 9px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+
+    &:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.review {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  dt {
+    @include m.label-caps;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.primary {
+  @include m.button-primary;
+}
+
+.ghost {
+  @include m.button-ghost;
+}
