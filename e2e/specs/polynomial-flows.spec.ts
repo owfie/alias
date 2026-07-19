@@ -96,26 +96,38 @@ test('the board moves: member drags an issue through the columns, lead deletes',
 }) => {
   await login(page)
 
-  // Member moves the deploy-bot issue from In Progress to Done.
+  // Member moves the deploy-bot issue from In Progress to Done. The column
+  // updates OPTIMISTICALLY (instant), so wait for the server action's
+  // response before switching personas — otherwise the still-in-flight
+  // action's response races the freshly minted lead session.
   await switchTo(page, /^Member/)
   await page.goto('/board')
   const deployBot = page.getByTestId('issue-card').filter({ hasText: 'Deploy bot posts' })
   await expect(page.getByTestId('column-done').getByTestId('issue-card')).toHaveCount(2)
   await deployBot.getByTestId('issue-menu').click()
+  const moveDone = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/board',
+  )
   await page.getByTestId('move-to-done').click()
   await expect(
     page.getByTestId('column-done').getByTestId('issue-card').filter({ hasText: 'Deploy bot posts' }),
   ).toBeVisible()
   await expect(page.getByTestId('column-done').getByTestId('issue-card')).toHaveCount(3)
+  await moveDone
 
   // Lead deletes an issue outright (member cannot — no delete item).
   await switchTo(page, /^Lead/)
+  await expect(page.getByTestId('org-role')).toHaveText('lead')
   await page.goto('/board')
   await expect(page.getByTestId('issue-card')).toHaveCount(10) // re-seeded on switch
   const runbook = page.getByTestId('issue-card').filter({ hasText: 'On-call runbook' })
   await runbook.getByTestId('issue-menu').click()
+  const deleteDone = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/board',
+  )
   await page.getByTestId('issue-delete').click()
   await expect(page.getByTestId('issue-card')).toHaveCount(9)
+  await deleteDone
 
   await exitToSelf(page)
 })

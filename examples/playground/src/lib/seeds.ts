@@ -196,10 +196,12 @@ async function setWizard(
 }
 
 async function clearFlows(db: SupabaseClient, orgId: string): Promise<void> {
-  await setIssues(db, orgId, {}, [])
-  await setInvoices(db, orgId, [])
-  await setTeammates(db, orgId, [])
-  await setWizard(db, orgId, null)
+  await Promise.all([
+    setIssues(db, orgId, {}, []),
+    setInvoices(db, orgId, []),
+    setTeammates(db, orgId, []),
+    setWizard(db, orgId, null),
+  ])
 }
 
 function requireOrg(ctx: SeedCtx): string {
@@ -216,27 +218,32 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
   'trial-13-no-card': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    // Two calendar days on the clock == you are on day 13 of 14.
-    await setBilling(db, orgId, {
-      plan: 'trial',
-      trial_ends_at: daysFromNow(2),
-      card_status: 'none',
-      seats: 1,
-    })
-    const projects = await setProjects(db, orgId, [
-      { name: 'MVP', status: 'in_progress' },
-      { name: 'Landing page', status: 'planned' },
+    // Two calendar days on the clock == you are on day 13 of 14. Independent
+    // tables converge in parallel (issues chain behind projects for the ids);
+    // replace-set semantics make ordering within each table irrelevant.
+    await Promise.all([
+      setBilling(db, orgId, {
+        plan: 'trial',
+        trial_ends_at: daysFromNow(2),
+        card_status: 'none',
+        seats: 1,
+      }),
+      setProjects(db, orgId, [
+        { name: 'MVP', status: 'in_progress' },
+        { name: 'Landing page', status: 'planned' },
+      ]).then((projects) =>
+        setIssues(db, orgId, projects, [
+          { title: 'Wire up Stripe test mode', status: 'in_progress', priority: 'urgent', assignee: 'You', project: 'MVP' },
+          { title: 'Auth: magic-link emails land in spam', status: 'todo', priority: 'high', project: 'MVP' },
+          { title: 'Waitlist form on the landing page', status: 'todo', priority: 'medium', project: 'Landing page' },
+          { title: 'Pick a logo (again)', status: 'backlog', priority: 'low' },
+          { title: 'Deploy preview environment', status: 'done', priority: 'medium', assignee: 'You', project: 'MVP' },
+        ]),
+      ),
+      setInvoices(db, orgId, []),
+      setTeammates(db, orgId, []),
+      setWizard(db, orgId, null),
     ])
-    await setIssues(db, orgId, projects, [
-      { title: 'Wire up Stripe test mode', status: 'in_progress', priority: 'urgent', assignee: 'You', project: 'MVP' },
-      { title: 'Auth: magic-link emails land in spam', status: 'todo', priority: 'high', project: 'MVP' },
-      { title: 'Waitlist form on the landing page', status: 'todo', priority: 'medium', project: 'Landing page' },
-      { title: 'Pick a logo (again)', status: 'backlog', priority: 'low' },
-      { title: 'Deploy preview environment', status: 'done', priority: 'medium', assignee: 'You', project: 'MVP' },
-    ])
-    await setInvoices(db, orgId, [])
-    await setTeammates(db, orgId, [])
-    await setWizard(db, orgId, null)
   },
 
   /**
@@ -247,7 +254,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
   'meridian-full': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    await setBilling(db, orgId, {
+    const billingDone = setBilling(db, orgId, {
       plan: 'enterprise',
       trial_ends_at: null,
       card_status: 'valid',
@@ -261,7 +268,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
     ])
     // Issues split across shared and private projects: the guest persona sees
     // exactly the client_visible slice — same query, fewer rows.
-    await setIssues(db, orgId, projects, [
+    const issuesDone = setIssues(db, orgId, projects, [
       { title: 'SSO: Okta group mapping drops nested groups', status: 'in_progress', priority: 'urgent', assignee: 'Priya Kapoor', project: 'Platform 2.0', created_by: CAST.lead },
       { title: 'Portal uploads fail over 100 MB', status: 'in_review', priority: 'high', assignee: 'Sam Okafor', project: 'Customer portal', created_by: CAST.member },
       { title: 'Audit log export to CSV', status: 'todo', priority: 'medium', project: 'Platform 2.0', created_by: CAST.lead },
@@ -273,7 +280,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
       { title: 'Archive the old admin console', status: 'done', priority: 'medium', project: 'Legacy migration', created_by: CAST.owner },
       { title: 'Portal: empty state for zero invoices', status: 'todo', priority: 'low', project: 'Customer portal', created_by: CAST.member },
     ])
-    await setInvoices(
+    const invoicesDone = setInvoices(
       db,
       orgId,
       [1, 2, 3, 4, 5, 6].map((m) => ({
@@ -283,7 +290,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
         issued_at: `2026-${String(m).padStart(2, '0')}-01`,
       })),
     )
-    await setTeammates(db, orgId, [
+    const teammatesDone = setTeammates(db, orgId, [
       { email: 'enterprise-admin@personas.local', display_name: 'Alex Meridian', role: 'owner' },
       { email: 'meridian-producer@personas.local', display_name: 'Priya Kapoor', role: 'lead' },
       { email: 'meridian-crew@personas.local', display_name: 'Sam Okafor', role: 'member' },
@@ -293,37 +300,40 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
       { email: 'platform@meridian.example', display_name: 'Marco Reyes', role: 'lead' },
       { email: 'ops@meridian.example', display_name: 'Dana Whit', role: 'admin' },
     ])
-    await setWizard(db, orgId, null)
+    await Promise.all([billingDone, issuesDone, invoicesDone, teammatesDone, setWizard(db, orgId, null)])
   },
 
   /** Dunning: paid plan, card expired, payment retry pending. */
   'expired-card': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    await setBilling(db, orgId, {
-      plan: 'pro',
-      trial_ends_at: null,
-      card_status: 'expired',
-      seats: 12,
-    })
-    const projects = await setProjects(db, orgId, [
-      { name: 'Q3 roadmap', status: 'in_progress' },
-      { name: 'Mobile rewrite', status: 'planned' },
+    await Promise.all([
+      setBilling(db, orgId, {
+        plan: 'pro',
+        trial_ends_at: null,
+        card_status: 'expired',
+        seats: 12,
+      }),
+      setProjects(db, orgId, [
+        { name: 'Q3 roadmap', status: 'in_progress' },
+        { name: 'Mobile rewrite', status: 'planned' },
+      ]).then((projects) =>
+        setIssues(db, orgId, projects, [
+          { title: 'Ship the usage-based billing page', status: 'in_progress', priority: 'high', project: 'Q3 roadmap' },
+          { title: 'Spike: React Native vs native rewrite', status: 'todo', priority: 'medium', project: 'Mobile rewrite' },
+          { title: 'Churn email sequence', status: 'backlog', priority: 'low', project: 'Q3 roadmap' },
+        ]),
+      ),
+      // Dunning with receipts: a paid history ending in the failed retry.
+      setInvoices(db, orgId, [
+        { number: 'SUN-2026-014', amount_cents: 490000, status: 'paid', issued_at: '2026-04-01' },
+        { number: 'SUN-2026-015', amount_cents: 490000, status: 'paid', issued_at: '2026-05-01' },
+        { number: 'SUN-2026-016', amount_cents: 490000, status: 'paid', issued_at: '2026-06-01' },
+        { number: 'SUN-2026-017', amount_cents: 490000, status: 'failed', issued_at: '2026-07-01' },
+      ]),
+      setTeammates(db, orgId, []),
+      setWizard(db, orgId, null),
     ])
-    await setIssues(db, orgId, projects, [
-      { title: 'Ship the usage-based billing page', status: 'in_progress', priority: 'high', project: 'Q3 roadmap' },
-      { title: 'Spike: React Native vs native rewrite', status: 'todo', priority: 'medium', project: 'Mobile rewrite' },
-      { title: 'Churn email sequence', status: 'backlog', priority: 'low', project: 'Q3 roadmap' },
-    ])
-    // Dunning with receipts: a paid history ending in the failed retry.
-    await setInvoices(db, orgId, [
-      { number: 'SUN-2026-014', amount_cents: 490000, status: 'paid', issued_at: '2026-04-01' },
-      { number: 'SUN-2026-015', amount_cents: 490000, status: 'paid', issued_at: '2026-05-01' },
-      { number: 'SUN-2026-016', amount_cents: 490000, status: 'paid', issued_at: '2026-06-01' },
-      { number: 'SUN-2026-017', amount_cents: 490000, status: 'failed', issued_at: '2026-07-01' },
-    ])
-    await setTeammates(db, orgId, [])
-    await setWizard(db, orgId, null)
   },
 
   /** Brand-new workspace, nothing seeded — the most under-QA'd surface. */
@@ -344,48 +354,53 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
   'seats-full': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    await setBilling(db, orgId, { plan: 'pro', trial_ends_at: null, card_status: 'valid', seats: 5 })
-    const projects = await setProjects(db, orgId, [
-      { name: 'Console', status: 'in_progress' },
-      { name: 'Docs site', status: 'in_progress' },
+    await Promise.all([
+      setBilling(db, orgId, { plan: 'pro', trial_ends_at: null, card_status: 'valid', seats: 5 }),
+      setProjects(db, orgId, [
+        { name: 'Console', status: 'in_progress' },
+        { name: 'Docs site', status: 'in_progress' },
+      ]).then((projects) =>
+        setIssues(db, orgId, projects, [
+          { title: 'Command palette can lose focus', status: 'in_progress', priority: 'high', assignee: 'Ana Duarte', project: 'Console' },
+          { title: 'Versioned docs for the v3 SDK', status: 'todo', priority: 'medium', assignee: 'Kim Seo', project: 'Docs site' },
+          { title: 'Search index rebuild is slow', status: 'in_review', priority: 'medium', assignee: 'Ravi Nair', project: 'Docs site' },
+        ]),
+      ),
+      setTeammates(db, orgId, [
+        { email: 'pro@personas.local', display_name: 'Jordan Hale', role: 'admin' },
+        { email: 'frontend@console.example', display_name: 'Ana Duarte', role: 'member' },
+        { email: 'docs@console.example', display_name: 'Kim Seo', role: 'member' },
+        { email: 'backend@console.example', display_name: 'Ravi Nair', role: 'member' },
+        { email: 'eng-lead@console.example', display_name: 'Beth Cole', role: 'lead' },
+      ]),
+      setInvoices(db, orgId, []),
+      setWizard(db, orgId, null),
     ])
-    await setIssues(db, orgId, projects, [
-      { title: 'Command palette can lose focus', status: 'in_progress', priority: 'high', assignee: 'Ana Duarte', project: 'Console' },
-      { title: 'Versioned docs for the v3 SDK', status: 'todo', priority: 'medium', assignee: 'Kim Seo', project: 'Docs site' },
-      { title: 'Search index rebuild is slow', status: 'in_review', priority: 'medium', assignee: 'Ravi Nair', project: 'Docs site' },
-    ])
-    await setTeammates(db, orgId, [
-      { email: 'pro@personas.local', display_name: 'Jordan Hale', role: 'admin' },
-      { email: 'frontend@console.example', display_name: 'Ana Duarte', role: 'member' },
-      { email: 'docs@console.example', display_name: 'Kim Seo', role: 'member' },
-      { email: 'backend@console.example', display_name: 'Ravi Nair', role: 'member' },
-      { email: 'eng-lead@console.example', display_name: 'Beth Cole', role: 'lead' },
-    ])
-    await setInvoices(db, orgId, [])
-    await setWizard(db, orgId, null)
   },
 
   /** Frozen mid-onboarding: step 2 of 4, progress persisted server-side. */
   'wizard-step-2': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    await setBilling(db, orgId, {
-      plan: 'trial',
-      trial_ends_at: daysFromNow(14),
-      card_status: 'none',
-      seats: 1,
-    })
-    await setProjects(db, orgId, [])
-    await setWizard(db, orgId, {
-      current_step: 2,
-      completed_at: null,
-      studio_profile: { name: 'First Light', kind: 'startup' },
-      first_production: null,
-      invited_emails: [],
-    })
-    await setIssues(db, orgId, {}, [])
-    await setInvoices(db, orgId, [])
-    await setTeammates(db, orgId, [])
+    await Promise.all([
+      setBilling(db, orgId, {
+        plan: 'trial',
+        trial_ends_at: daysFromNow(14),
+        card_status: 'none',
+        seats: 1,
+      }),
+      setProjects(db, orgId, []),
+      setWizard(db, orgId, {
+        current_step: 2,
+        completed_at: null,
+        studio_profile: { name: 'First Light', kind: 'startup' },
+        first_production: null,
+        invited_emails: [],
+      }),
+      setIssues(db, orgId, {}, []),
+      setInvoices(db, orgId, []),
+      setTeammates(db, orgId, []),
+    ])
   },
 
   /** Day zero for the founder identity — same email as org-established. */
@@ -406,7 +421,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
   'org-established': async (ctx) => {
     const db = service()
     const orgId = requireOrg(ctx)
-    await setBilling(db, orgId, { plan: 'pro', trial_ends_at: null, card_status: 'valid', seats: 10 })
+    const billingDone = setBilling(db, orgId, { plan: 'pro', trial_ends_at: null, card_status: 'valid', seats: 10 })
     const projects = await setProjects(db, orgId, [
       { name: 'Gradient v1', status: 'completed' },
       { name: 'Billing revamp', status: 'completed' },
@@ -417,7 +432,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
       { name: 'EU data residency', status: 'planned' },
       { name: 'Growth experiments', status: 'paused' },
     ])
-    await setIssues(db, orgId, projects, [
+    const issuesDone = setIssues(db, orgId, projects, [
       { title: 'Token names drifted from Figma', status: 'in_progress', priority: 'medium', assignee: 'Toni Vega', project: 'Design system' },
       { title: 'Cursor pagination for /events', status: 'in_review', priority: 'high', assignee: 'Jo Barnes', project: 'API v2' },
       { title: 'Push notifications: Android channel setup', status: 'todo', priority: 'medium', project: 'Mobile app' },
@@ -427,7 +442,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
       { title: 'Proration credits round the wrong way', status: 'done', priority: 'high', assignee: 'Rowan Ashe', project: 'Billing revamp', created_by: CAST.founder },
       { title: 'Component docs: empty-state gallery', status: 'backlog', priority: 'low', project: 'Design system' },
     ])
-    await setInvoices(
+    const invoicesDone = setInvoices(
       db,
       orgId,
       [2, 3, 4, 5, 6, 7].map((m) => ({
@@ -437,7 +452,7 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
         issued_at: `2026-${String(m).padStart(2, '0')}-01`,
       })),
     )
-    await setTeammates(db, orgId, [
+    const teammatesDone = setTeammates(db, orgId, [
       { email: 'founder@personas.local', display_name: 'Rowan Ashe', role: 'owner' },
       { email: 'ops@gradient.example', display_name: 'Casey Bloom', role: 'admin' },
       { email: 'design@gradient.example', display_name: 'Toni Vega', role: 'member' },
@@ -445,6 +460,6 @@ export const seeds: Record<string, (ctx: SeedCtx) => Promise<void>> = {
       { email: 'mobile@gradient.example', display_name: 'Max Ito', role: 'member' },
       { email: 'northbank@clients.example', display_name: 'Northbank Capital', role: 'guest' },
     ])
-    await setWizard(db, orgId, null)
+    await Promise.all([billingDone, issuesDone, invoicesDone, teammatesDone, setWizard(db, orgId, null)])
   },
 }
