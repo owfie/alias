@@ -1,9 +1,9 @@
-import { definePersona, type Persona } from '@alias-is/next'
+import { definePersona, type Persona, type PersonaState } from '@alias-is/next'
 
 function p(
   id: string,
   label: string,
-  opts: { group?: string; role?: string; scenario?: string } = {},
+  opts: { group?: string; role?: string; scenario?: string; states?: PersonaState[] } = {},
 ): Persona {
   return definePersona({
     id,
@@ -11,28 +11,53 @@ function p(
     group: opts.group,
     identity: { email: `${id}@personas.local`, orgRole: opts.role },
     scenario: opts.scenario,
+    states: opts.states,
   })
 }
 
 const three: Persona[] = [
-  p('director', 'Director · full access', { role: 'owner' }),
-  p('line-producer', 'Line producer · approvals queue', { role: 'producer', scenario: 'mid-season' }),
-  p('day-player', 'Day player · read-only', { role: 'crew' }),
+  p('director', 'Director', { role: 'owner' }),
+  p('line-producer', 'Line producer', { role: 'producer', scenario: 'mid-season' }),
+  p('day-player', 'Day player', { role: 'crew' }),
 ]
 
+// Naming rule (§5): labels are user types; state descriptors live on the
+// states axis. 12 switchable states across 9 personas — the grouped set.
 const twelve: Persona[] = [
-  p('trial-day-13', 'Trial · day 13 · no card', { group: 'Billing states', role: 'owner', scenario: 'trial-13' }),
-  p('expired-card', 'Pro · expired card', { group: 'Billing states', role: 'admin', scenario: 'dunning' }),
-  p('seats-full', 'Pro · all seats filled', { group: 'Billing states', role: 'admin', scenario: 'seats-full' }),
-  p('studio-owner', 'Owner · Meridian Studios', { group: 'Roles', role: 'owner', scenario: 'rich' }),
-  p('producer', 'Producer · Meridian Studios', { group: 'Roles', role: 'producer', scenario: 'rich' }),
-  p('crew', 'Crew · Meridian Studios', { group: 'Roles', role: 'crew', scenario: 'rich' }),
-  p('client-viewer', 'Client viewer · Meridian Studios', { group: 'Roles', role: 'client-viewer', scenario: 'rich' }),
-  p('new-owner-step-2', 'New owner · onboarding step 2', { group: 'Onboarding', role: 'owner', scenario: 'wizard-2' }),
-  p('new-owner-step-3', 'New owner · onboarding step 3', { group: 'Onboarding', role: 'owner', scenario: 'wizard-3' }),
-  p('founder-day-0', 'Founder · day zero', { group: 'Fresh starts', role: 'owner', scenario: 'empty' }),
-  p('founder-year-1', 'Founder · year one', { group: 'Fresh starts', role: 'owner', scenario: 'established' }),
-  p('empty-org', 'New org · empty state', { group: 'Fresh starts', role: 'owner', scenario: 'empty' }),
+  p('trial-user', 'Trial user', {
+    group: 'Billing states',
+    role: 'owner',
+    states: [{ id: 'day-13-no-card', label: 'Day 13 · no card', scenario: 'trial-13' }],
+  }),
+  p('pro', 'Pro', {
+    group: 'Billing states',
+    role: 'admin',
+    states: [
+      { id: 'expired-card', label: 'Expired card', scenario: 'dunning' },
+      { id: 'seats-full', label: 'All seats filled', scenario: 'seats-full' },
+    ],
+  }),
+  p('studio-owner', 'Owner', { group: 'Roles', role: 'owner', scenario: 'rich' }),
+  p('producer', 'Producer', { group: 'Roles', role: 'producer', scenario: 'rich' }),
+  p('crew', 'Crew', { group: 'Roles', role: 'crew', scenario: 'rich' }),
+  p('client-viewer', 'Client viewer', { group: 'Roles', role: 'client-viewer', scenario: 'rich' }),
+  p('new-owner', 'New owner', {
+    group: 'Onboarding',
+    role: 'owner',
+    states: [
+      { id: 'step-2', label: 'Onboarding · step 2', scenario: 'wizard-2' },
+      { id: 'step-3', label: 'Onboarding · step 3', scenario: 'wizard-3' },
+    ],
+  }),
+  p('founder', 'Founder', {
+    group: 'Fresh starts',
+    role: 'owner',
+    states: [
+      { id: 'day-zero', label: 'Day zero', scenario: 'empty' },
+      { id: 'year-one', label: 'Year one', scenario: 'established' },
+    ],
+  }),
+  p('empty-org', 'New org', { group: 'Fresh starts', role: 'owner', scenario: 'empty' }),
 ]
 
 const flat: Persona[] = twelve.map(({ group: _group, ...rest }) => definePersona({ ...rest }))
@@ -58,7 +83,22 @@ const long: Persona[] = [
   p(
     'co-production-supervisor',
     'Co-production post supervisor · "The Longest Working Title A Studio Has Ever Greenlit: Part II" · shared-cut review only',
-    { group: 'Contractually oversized labels from enterprise reality', role: 'producer', scenario: 'rich' },
+    {
+      group: 'Contractually oversized labels from enterprise reality',
+      role: 'producer',
+      states: [
+        {
+          id: 'shared-cut-week-40',
+          label: 'Week 40 · shared cut locked, color pending, music temp only',
+          scenario: 'rich',
+        },
+        {
+          id: 'shared-cut-week-41',
+          label: 'Week 41 · everything above, plus a legal hold on reel three',
+          scenario: 'rich',
+        },
+      ],
+    },
   ),
   p(
     'external-counsel-viewer',

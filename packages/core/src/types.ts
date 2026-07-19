@@ -62,14 +62,35 @@ export interface PersonaIdentitySpec {
   appMetadata?: Record<string, unknown>
 }
 
+/**
+ * A named data state a persona can be switched into (§5 two-step picker).
+ * Labels are state descriptors (`Day 13 · no card`, `Year one`) — the persona
+ * label itself names only a user type.
+ */
+export interface PersonaState {
+  id: string
+  label: string
+  /** Named data scenario; passed to the config seed hook after identity resolution. */
+  scenario: string
+}
+
 export interface Persona {
   id: string
   label: string
   /** Optional grouping in the switcher UI. */
   group?: string
   identity: PersonaIdentitySpec
-  /** Named data scenario; passed to the config seed hook after identity resolution. */
+  /**
+   * Single-scenario shorthand — the persona's default state. Passed to the
+   * config seed hook after identity resolution.
+   */
   scenario?: string
+  /**
+   * Alternate data states (each with its own scenario). If `scenario` is
+   * absent, the FIRST state is the persona's default, so switching to the
+   * persona without naming a state never lands on unseeded data.
+   */
+  states?: PersonaState[]
 }
 
 export interface AdapterCtx {
@@ -148,6 +169,7 @@ export interface ResolvedConfig {
 /** Cookie names owned by alias itself. */
 export const RETURN_COOKIE = '__alias_return'
 export const ACTIVE_COOKIE = '__alias_active'
+export const ACTIVE_STATE_COOKIE = '__alias_active_state'
 
 /** Error carrying an HTTP status; the handler maps it onto the response. */
 export class AliasError extends Error {

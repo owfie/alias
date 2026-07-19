@@ -1,7 +1,44 @@
 # HANDOFF — session notes for whoever picks this up next
 
-_Last updated: 2026-07-12. Polish & Depth sprint: Phases 0, 1a, 2 shipped;
-1b (overlay visual pass) awaits the Figma round._
+_Last updated: 2026-07-18. Polish & Depth sprint: Phases 0, 1a, 2 shipped.
+**1b's design-independent half shipped 2026-07-18** (uncommitted working
+tree): de-filmed copy, functional two-step picker + `states:` schema axis,
+failed-switch error surface, eager hotkey bridge. The Figma round now owes
+only visuals/motion on top of working behavior._
+
+## Shipped 2026-07-18 (working tree, not yet committed)
+
+- **`states:` axis** — `PersonaState { id, label, scenario }` on
+  `definePersona` (shorthand `scenario:` stays). Decision the spec left
+  implicit: with `states` and no base `scenario`, the FIRST state is the
+  default, so Enter on a persona never lands on unseeded data. New
+  `resolvePersonaState()` + `ACTIVE_STATE_COOKIE` in core; `stateId` flows
+  through switch/callsheet/enter ops and the call-sheet token.
+- **Two-step picker in `Overlay.tsx`** per ux-brief §5 keyboard model:
+  Enter = immediate switch (current state if re-selecting), → / `n states ›`
+  = state step, persona token in input, Backspace/Esc pop, step-scoped
+  search, `Change state ›` action while active, current-state row marked.
+- **De-filmed copy** everywhere in product UI (`You` / `Switching…` /
+  `Copy preview link` / `Link copied ✓` / `Back to yourself` /
+  `Switches are logged`, real env-name badge). `rolling`→`switching`,
+  `SlateMark`→`AliasMark` (glyph unchanged for now — Figma round owns it).
+- **Error surface** (FRICTION med): failed switch/exit/callsheet → warn
+  toast anchored at the chip (panel closed) or banner under the input
+  (panel open), Retry + dismiss, chip warn tint until acknowledged;
+  `--alias-warn` + the two §6 motion tokens added to `overlay.scss`.
+- **Hotkey bridge** (FRICTION low): tiny always-mounted listener in
+  `client.ts` records ⌘⇧A presses in `overlaySignal` (context.ts) before the
+  lazy chunk + `/state` are ready; overlay replays on mount. Bridge sits
+  OUTSIDE the Suspense boundary (inside it would never commit pre-load).
+- **Playground personas collapsed** per the naming rule: `Trial user`, `Pro`
+  (Expired card / All seats filled — one org `sunset`; both scenarios fully
+  reset it, halcyon retired), `Owner`/`Producer`/`Crew`/`Client viewer`,
+  `New owner`, `Founder` (Day zero / Year one), `New org`. Lab sets updated
+  (`twelve` = 12 switchable states across 9 personas; `long` got oversized
+  state labels too). e2e uses `switchToState()` for state targets; NOTE
+  `/^Pro\b/` not `/^Pro/` (matches "Producer").
+- **Verified**: 67 unit tests, workspace typecheck, all 9 e2e specs,
+  prod-gate/bundle check, lab build — all green locally.
 
 ## State
 
@@ -33,29 +70,19 @@ _Last updated: 2026-07-12. Polish & Depth sprint: Phases 0, 1a, 2 shipped;
 
 ## Todos, in order
 
-1. **Phase 1b — overlay polish.** Design pass happens in Figma against the
-   lab (`pnpm dev:lab`; toggles cover 3/12/40 personas, grouped/flat, long
-   labels, in-flight, failure, env badge, hostile hosts). Known must-fix from
-   FRICTION: a failed switch has **no visible error state**, and the hotkey is
-   dead until the lazy chunk mounts.
-   **New scope decided 2026-07-12** (spec'd in `docs/ux-brief.md` §5–§6):
-   - **Film vocabulary retired from product UI** — plain copy only (`You` /
-     `Switching…` / `Copy preview link` / `Back to yourself`; full table in
-     ux-brief §5 + README). Film theme stays demo-only (Backlot). Code rename
-     in `Overlay.tsx` + e2e strings ships with the 1b implementation.
-   - **Two-step picker**: persona step → state step (scenario), replacing the
-     flat list that conflated who × which state. Keyboard model + frame IDs
-     in ux-brief §5. **Naming rule**: persona labels are user types only
-     (`Pro`, `Founder`); state descriptors live in the state step — needs the
-     `states:` axis in `definePersona` (schema change, ships with 1b impl;
-     collapses the playground's label-encoded pairs). Enter on a persona
-     always switches immediately; → opens the state step.
-   - **Session awareness** (spec'd, eng post-1b): detection — if the real
-     session matches a persona, the panel says so (S-PANEL-14); backprop —
-     undocumented sessions offer `Copy persona snippet` / `Copy agent prompt`
-     (S-PANEL-15); the overlay never writes files.
-   - **Motion spec** (Agentation-inspired container morphs, two spring
-     tokens) in ux-brief §6.
+1. **Phase 1b — the remaining (design-owed) half.** The behavior below is
+   DONE (see "Shipped 2026-07-18"); what's left needs the Figma round:
+   - **Visual pass** over chip/panel/two-step/error surfaces against the lab
+     (`pnpm dev:lab`) stress set — typography, spacing, S-CHIP/S-PANEL/S-ERR
+     refinement. The error surface exists functionally; its copy taxonomy
+     (S-ERR-01…05 per class) is still the single-message generic form.
+   - **Motion** (§6): container morphs chip↔panel↔state-step, text roll,
+     shimmer. The two spring tokens are already declared in `overlay.scss`;
+     the current implementation has no morph animations yet.
+   - **Empty first-run state** (U12) exists as plain copy (`No personas yet`
+     + docs link) — needs its designed teaching state.
+   - **Session awareness** (S-PANEL-14/15, U21/U22): detection `match`
+     predicate + backprop snippet generation — post-design eng, untouched.
    - **Figma**: reference node
      `figma.com/design/ZnxYOe6dgCGmh7uKiF0jCE/Alias?node-id=1-11` (Agentation
      screenshot). The official Figma MCP (`https://mcp.figma.com/mcp`, user

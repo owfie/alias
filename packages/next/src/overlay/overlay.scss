@@ -32,13 +32,20 @@ $chip-radius: 999px;
 }
 
 .root {
-  // Monochrome film-brand palette; every color themeable from the host.
+  // Monochrome palette; every color themeable from the host.
   --ink: var(--alias-ink, #f4f3ef);
   --bg: var(--alias-bg, #131312);
   --bg-raised: var(--alias-bg-raised, #1b1b1a);
   --muted: var(--alias-muted, #8f8e88);
   --line: var(--alias-line, #2e2d2b);
   --stripe: var(--alias-stripe, #f4f3ef);
+  --warn: var(--alias-warn, #e0a458);
+
+  // §6 motion tokens — the ONLY two springs, mirrored as the two Smart
+  // Animate settings in Figma. Spring {stiffness, damping}: soft 380/32,
+  // fast 500/36; the durations below are their perceived equivalents.
+  --alias-motion-soft: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --alias-motion-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
   position: fixed;
   z-index: 2147483000;
@@ -75,7 +82,7 @@ $chip-radius: 999px;
   &:hover { background: var(--bg-raised); }
   &:focus-visible { @include focus-ring; }
 
-  .slate {
+  .mark {
     width: 14px;
     height: 14px;
     flex: none;
@@ -113,18 +120,33 @@ $chip-radius: 999px;
     }
   }
 
-  &.rolling {
+  &.switching {
     .clap-stripe { display: none; }
     @include clap-stripe(7px);
     background-size: 200% 100%;
-    animation: alias-roll 0.9s linear infinite;
+    animation: alias-switching 0.9s linear infinite;
     color: var(--ink);
+  }
+
+  // Post-failure chip (S-CHIP-05): one shake, then a persistent warn tint
+  // until the error is acknowledged or retried.
+  &.error {
+    border-color: var(--warn);
+    animation: alias-shake 240ms ease-in-out;
+
+    .chip-label { color: var(--warn); }
   }
 }
 
-@keyframes alias-roll {
+@keyframes alias-switching {
   from { background-position: 0 0; }
   to { background-position: 28px 0; }
+}
+
+@keyframes alias-shake {
+  0%, 100% { transform: translateX(0); }
+  16%, 50%, 83% { transform: translateX(-4px); }
+  33%, 66% { transform: translateX(4px); }
 }
 
 // ── Panel (command-palette) ──────────────────────────────────────────────────
@@ -147,17 +169,62 @@ $chip-radius: 999px;
   .corner-bottom-left &, .corner-top-left & { left: 0; }
 }
 
-.search {
+.search-bar {
   flex: none;
-  padding: 11px 14px;
-  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 0 0 14px;
   border-bottom: 1px solid var(--line);
+
+  &:focus-within { background: var(--bg-raised); }
+}
+
+// The chosen persona collapses into a token in the input (§5 state step).
+.token {
+  flex: none;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--bg);
+  background: var(--ink);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px 11px 0;
+  border: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
 
   &::placeholder { color: var(--muted); }
-  &:focus { outline: none; background: var(--bg-raised); }
+  &:focus { outline: none; }
+}
+
+// Shortcut into the state step for the ACTIVE persona (§5, U8).
+.change-state {
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 7px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { color: var(--ink); background: var(--bg-raised); }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
 }
 
 .list {
@@ -198,7 +265,7 @@ $chip-radius: 999px;
     display: flex;
     align-items: center;
     gap: 8px;
-    max-width: 100%;
+    width: 100%;
   }
 
   .row-label {
@@ -220,9 +287,15 @@ $chip-radius: 999px;
     padding: 1px 5px;
   }
 
-  .row-scenario {
+  // Trailing `n states ›` affordance (§5): click = open the state step.
+  .states-count {
+    flex: none;
+    margin-left: auto;
     font-size: 11px;
+    white-space: nowrap;
     color: var(--muted);
+
+    &:hover { color: var(--ink); text-decoration: underline; }
   }
 
   // Active persona carries the clap-stripe edge.
@@ -239,6 +312,68 @@ $chip-radius: 999px;
 .empty {
   padding: 18px 14px;
   color: var(--muted);
+
+  .empty-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+// ── Error surface (S-ERR pattern) ────────────────────────────────────────────
+// One pattern, two anchors: a banner under the input while the panel is open,
+// a chip-anchored toast when it is closed (a switch fires AFTER close).
+
+%error-surface {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--bg-raised);
+  border-left: 3px solid var(--warn);
+
+  .error-message {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .error-action {
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    padding: 2px 7px;
+    cursor: pointer;
+
+    &:hover { border-color: var(--warn); color: var(--warn); }
+    &:focus-visible { @include focus-ring; }
+  }
+}
+
+.error-banner {
+  @extend %error-surface;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.error-toast {
+  @extend %error-surface;
+  position: absolute;
+  width: 300px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: $radius;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+
+  .corner-bottom-right &, .corner-bottom-left & { bottom: calc(100% + 10px); }
+  .corner-top-right &, .corner-top-left & { top: calc(100% + 10px); }
+  .corner-bottom-right &, .corner-top-right & { right: 0; }
+  .corner-bottom-left &, .corner-top-left & { left: 0; }
 }
 
 .footer {
@@ -284,5 +419,6 @@ $chip-radius: 999px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip.rolling { animation: none; }
+  .chip.switching { animation: none; }
+  .chip.error { animation: none; }
 }

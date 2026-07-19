@@ -4,6 +4,7 @@ export {
   definePersona,
   type AliasConfig,
   type Persona,
+  type PersonaState,
   type AuditRecord,
   type AuthAdapter,
 } from '@alias-is/core'

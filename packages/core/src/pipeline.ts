@@ -8,7 +8,8 @@ import type {
   Persona,
   ResolvedConfig,
 } from './types.js'
-import { ACTIVE_COOKIE, AliasError } from './types.js'
+import { ACTIVE_COOKIE, ACTIVE_STATE_COOKIE, AliasError } from './types.js'
+import { resolvePersonaState } from './config.js'
 import { expireCookie, getCookie } from './cookies.js'
 import {
   expireReturnCookies,
@@ -66,7 +67,7 @@ export function activePersonaId(req: Request): string | null {
  */
 export async function performSwitch(
   ctx: PipelineCtx,
-  opts: { personaId: string; route?: string | null; action?: AuditAction },
+  opts: { personaId: string; stateId?: string | null; route?: string | null; action?: AuditAction },
 ): Promise<SwitchOutcome> {
   const { config, env, req } = ctx
   const secret = requireSecret(env)
@@ -76,6 +77,7 @@ export async function performSwitch(
   if (!persona) {
     throw new AliasError(404, `Unknown persona '${opts.personaId}'`, 'unknown-persona')
   }
+  const { state, scenario } = resolvePersonaState(persona, opts.stateId)
 
   const setCookies: CookieArtifact[] = []
   let actor: string | null
@@ -103,30 +105,32 @@ export async function performSwitch(
 
   // Seeding runs AFTER ensureIdentity: scenario data attaches to a resolved
   // user/org. The seed hook is developer-owned and contractually idempotent.
-  if (persona.scenario && config.seed) {
-    await config.seed(persona.scenario, { ...identity, persona })
+  if (scenario && config.seed) {
+    await config.seed(scenario, { ...identity, persona })
   }
 
   const session = await config.adapter.mintSession(identity, persona, adapterCtx)
   setCookies.push(...session.cookies)
-  setCookies.push({
-    name: ACTIVE_COOKIE,
-    value: persona.id,
-    options: {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: isSecureRequest(req),
-      maxAge: 8 * 60 * 60,
-    },
-  })
+  const activeCookieOptions = {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: isSecureRequest(req),
+    maxAge: 8 * 60 * 60,
+  }
+  setCookies.push({ name: ACTIVE_COOKIE, value: persona.id, options: activeCookieOptions })
+  setCookies.push(
+    state
+      ? { name: ACTIVE_STATE_COOKIE, value: state.id, options: activeCookieOptions }
+      : expireCookie(ACTIVE_STATE_COOKIE, { httpOnly: true, sameSite: 'lax' }),
+  )
 
   const audit: AuditRecord = {
     ts: new Date().toISOString(),
     actor,
     action,
     personaId: persona.id,
-    scenario: persona.scenario ?? null,
+    scenario,
     route: opts.route ?? null,
     env: env.name,
   }
@@ -165,6 +169,7 @@ export async function performExit(
     ...byName.values(),
     ...expireReturnCookies(req),
     expireCookie(ACTIVE_COOKIE, { httpOnly: true, sameSite: 'lax' }),
+    expireCookie(ACTIVE_STATE_COOKIE, { httpOnly: true, sameSite: 'lax' }),
   ]
 
   const audit: AuditRecord = {

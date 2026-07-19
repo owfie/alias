@@ -8,8 +8,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { useAliasOptions } from '../context.js'
+import { overlaySignal, useAliasOptions } from '../context.js'
 import { overlayCss } from './overlay.css.js'
+
+interface PersonaStateRow {
+  id: string
+  label: string
+}
 
 interface PersonaRow {
   id: string
@@ -17,16 +22,25 @@ interface PersonaRow {
   group: string | null
   role: string | null
   scenario: string | null
+  states: PersonaStateRow[]
 }
 
 interface OverlayState {
   env: string
   personas: PersonaRow[]
   activePersonaId: string | null
+  activeStateId: string | null
   intentToken: string
 }
 
-type Phase = 'idle' | 'rolling'
+type Phase = 'idle' | 'switching'
+
+/** Two-step picker (§5): who first, then (opt-in, never blocking) which state. */
+type Step = { name: 'persona' } | { name: 'state'; personaId: string }
+
+type LastAction =
+  | { kind: 'switch'; personaId: string; stateId: string | null }
+  | { kind: 'exit' }
 
 const CACHE_LIB_GLOBALS = [
   '__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__',
@@ -34,10 +48,12 @@ const CACHE_LIB_GLOBALS = [
   '__APOLLO_CLIENT__',
 ]
 
-function SlateMark() {
-  // The slate (clapperboard) mark — monochrome, currentColor.
+const DOCS_URL = 'https://alias.is/docs'
+
+function AliasMark() {
+  // The alias mark — monochrome, currentColor.
   return (
-    <svg className="slate" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    <svg className="mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
         fill="currentColor"
         d="M1 6h14v8.2c0 .44-.36.8-.8.8H1.8a.8.8 0 0 1-.8-.8V6Zm0-1 .5-3.2a.8.8 0 0 1 .92-.66L14.7 3.1c.44.07.73.48.66.92L15 5H1Zm3.1-2.9L3 4h2.4l1.1-1.9-2.4.1Zm4.3-.3L7.3 3.7h2.4l1.1-1.9-2.4.1Zm4.3-.3-1.1 1.9h2.28l.32-1.7-1.5-.2Z"
@@ -46,14 +62,17 @@ function SlateMark() {
   )
 }
 
+/** The badge shows the real environment name (§5) — 'local' for development. */
 function envBadge(env: string): string {
-  if (env === 'development') return 'local'
-  if (env === 'preview' || env === 'staging') return 'Backlot'
-  return env
+  return env === 'development' ? 'local' : env
 }
 
 function currentRoute(): string {
   return window.location.pathname + window.location.search
+}
+
+function statesCountLabel(n: number): string {
+  return `${n} ${n === 1 ? 'state' : 'states'} ›`
 }
 
 export default function Overlay() {
@@ -63,14 +82,17 @@ export default function Overlay() {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const chipRef = useRef<HTMLButtonElement | null>(null)
+  const lastActionRef = useRef<LastAction | null>(null)
 
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const [state, setState] = useState<OverlayState | null>(null)
   const [open, setOpen] = useState(false)
+  const [step, setStep] = useState<Step>({ name: 'persona' })
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [copied, setCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Shadow Root: guarantees zero style bleed in either direction. Styles are
   // the compiled overlay.scss string injected as a constructable stylesheet.
@@ -146,17 +168,15 @@ export default function Overlay() {
     }
   }, [onPersonaChange])
 
-  const flat = useMemo(() => {
+  const personaRows = useMemo(() => {
     if (!state) return []
     const q = query.trim().toLowerCase()
-    const rows = q
-      ? state.personas.filter((p) =>
-          [p.label, p.id, p.role ?? '', p.scenario ?? '', p.group ?? '']
-            .join(' ')
-            .toLowerCase()
-            .includes(q),
-        )
-      : state.personas
+    const rows =
+      step.name === 'persona' && q
+        ? state.personas.filter((p) =>
+            [p.label, p.id, p.role ?? '', p.group ?? ''].join(' ').toLowerCase().includes(q),
+          )
+        : state.personas
     // Stable group order: first appearance wins; ungrouped rows float first.
     return [...rows].sort((a, b) => {
       const ga = a.group ?? ''
@@ -167,17 +187,54 @@ export default function Overlay() {
         ? -1
         : 1
     })
-  }, [state, query])
+  }, [state, step.name, query])
+
+  const stepPersona = useMemo(
+    () =>
+      step.name === 'state' ? (state?.personas.find((p) => p.id === step.personaId) ?? null) : null,
+    [step, state],
+  )
+
+  // State step rows: `Default state` (the persona as configured) first. When
+  // the persona has no scenario shorthand, its FIRST state is the default and
+  // there is no separate default row.
+  const stateRows = useMemo(() => {
+    if (!stepPersona) return []
+    const rows: { stateId: string | null; label: string }[] = [
+      ...(stepPersona.scenario !== null ? [{ stateId: null, label: 'Default state' }] : []),
+      ...stepPersona.states.map((s) => ({ stateId: s.id, label: s.label })),
+    ]
+    const q = query.trim().toLowerCase()
+    return q ? rows.filter((r) => r.label.toLowerCase().includes(q)) : rows
+  }, [stepPersona, query])
+
+  const rowCount = step.name === 'persona' ? personaRows.length : stateRows.length
+
+  // Leaving the panel always resets to the persona step with a blank query.
+  useEffect(() => {
+    if (!open) {
+      setStep({ name: 'persona' })
+      setQuery('')
+    }
+  }, [open])
 
   useEffect(() => {
-    if (!open) return
-    const activeIdx = flat.findIndex((p) => p.id === state?.activePersonaId)
-    setHighlight(activeIdx >= 0 ? activeIdx : 0)
-  }, [open, query, flat, state?.activePersonaId])
+    if (!open || !state) return
+    if (step.name === 'persona') {
+      const activeIdx = personaRows.findIndex((p) => p.id === state.activePersonaId)
+      setHighlight(activeIdx >= 0 ? activeIdx : 0)
+    } else {
+      const activeIdx =
+        step.personaId === state.activePersonaId
+          ? stateRows.findIndex((r) => r.stateId === state.activeStateId)
+          : -1
+      setHighlight(activeIdx >= 0 ? activeIdx : 0)
+    }
+  }, [open, step, query, personaRows, stateRows, state])
 
-  const applyChange = useCallback(() => {
+  const applyChange = useCallback(async () => {
     if (onPersonaChange) {
-      void onPersonaChange()
+      await onPersonaChange()
     } else {
       // v0 default: 100% correct beats ~1s faster. router.refresh() keeps
       // client component state and client caches — chimeric half-swapped UI.
@@ -185,66 +242,127 @@ export default function Overlay() {
     }
   }, [onPersonaChange])
 
+  type PostResult =
+    | { ok: true; data: Record<string, unknown> }
+    | { ok: false; message: string }
+
   const post = useCallback(
-    async (op: string, body: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+    async (op: string, body: Record<string, unknown>): Promise<PostResult> => {
       // Intent tokens are short-lived; refresh right before the mutating call.
       const fresh = await loadState()
-      if (!fresh) return null
+      if (!fresh) {
+        return { ok: false, message: 'The alias endpoint did not answer. Is the server running?' }
+      }
       try {
         const res = await fetch(`${basePath}/${op}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-alias-intent': fresh.intentToken },
           body: JSON.stringify(body),
         })
-        if (!res.ok) return null
-        return (await res.json()) as Record<string, unknown>
+        if (!res.ok) {
+          let message = `Request failed (${res.status}).`
+          try {
+            const payload = (await res.json()) as { message?: string }
+            if (payload.message) message = payload.message
+          } catch {
+            // non-JSON error body — keep the status-code message
+          }
+          return { ok: false, message }
+        }
+        return { ok: true, data: (await res.json()) as Record<string, unknown> }
       } catch {
-        return null
+        return { ok: false, message: 'Network error — nothing was changed.' }
       }
     },
     [basePath, loadState],
   )
 
   const doSwitch = useCallback(
-    async (personaId: string) => {
-      if (phase === 'rolling') return
-      setPhase('rolling')
+    async (personaId: string, stateId: string | null = null) => {
+      if (phase === 'switching') return
+      lastActionRef.current = { kind: 'switch', personaId, stateId }
+      setError(null)
+      setPhase('switching')
       setOpen(false)
-      const ok = await post('switch', { personaId, route: currentRoute() })
-      if (ok) applyChange()
-      else setPhase('idle')
+      const result = await post('switch', { personaId, stateId, route: currentRoute() })
+      if (result.ok) {
+        await applyChange()
+        setPhase('idle')
+      } else {
+        setPhase('idle')
+        setError(result.message)
+      }
     },
     [phase, post, applyChange],
   )
 
   const doExit = useCallback(async () => {
-    if (phase === 'rolling') return
-    setPhase('rolling')
+    if (phase === 'switching') return
+    lastActionRef.current = { kind: 'exit' }
+    setError(null)
+    setPhase('switching')
     setOpen(false)
-    const ok = await post('exit', { route: currentRoute() })
-    if (ok) applyChange()
-    else setPhase('idle')
+    const result = await post('exit', { route: currentRoute() })
+    if (result.ok) {
+      await applyChange()
+      setPhase('idle')
+    } else {
+      setPhase('idle')
+      setError(result.message)
+    }
   }, [phase, post, applyChange])
 
-  const copyCallSheet = useCallback(async () => {
-    const personaId = state?.activePersonaId ?? flat[highlight]?.id
+  const retry = useCallback(() => {
+    const last = lastActionRef.current
+    if (!last) return
+    if (last.kind === 'switch') void doSwitch(last.personaId, last.stateId)
+    else void doExit()
+  }, [doSwitch, doExit])
+
+  const copyPreviewLink = useCallback(async () => {
+    const personaId =
+      state?.activePersonaId ??
+      (step.name === 'state' ? step.personaId : personaRows[highlight]?.id)
     if (!personaId) return
-    const res = await post('callsheet', { personaId, route: currentRoute() })
-    if (res && typeof res.url === 'string') {
+    const result = await post('callsheet', { personaId, route: currentRoute() })
+    if (!result.ok) {
+      setError(result.message)
+      return
+    }
+    if (typeof result.data.url === 'string') {
       try {
-        await navigator.clipboard.writeText(res.url)
+        await navigator.clipboard.writeText(result.data.url)
         setCopied(true)
         window.setTimeout(() => setCopied(false), 1600)
       } catch {
         // clipboard unavailable (permissions/insecure context) — surface the URL
-        console.info(`[alias] call sheet: ${res.url}`)
+        console.info(`[alias] preview link: ${result.data.url}`)
       }
     }
-  }, [state?.activePersonaId, flat, highlight, post])
+  }, [state?.activePersonaId, step, personaRows, highlight, post])
 
-  // Hotkey: ⌘/Ctrl+Shift+<hotkeyCode> toggles the panel (default ⌘⇧A).
+  const enterStateStep = useCallback((personaId: string) => {
+    setStep({ name: 'state', personaId })
+    setQuery('')
+    searchRef.current?.focus()
+  }, [])
+
+  const popStep = useCallback(() => {
+    setStep({ name: 'persona' })
+    setQuery('')
+    searchRef.current?.focus()
+  }, [])
+
+  // Hotkey: ⌘/Ctrl+Shift+<hotkeyCode> toggles the panel (default ⌘⇧A). The
+  // eager listener in AliasSwitcher covers keystrokes before this mounts;
+  // consume anything it captured, then take over.
   useEffect(() => {
     if (!state) return
+    overlaySignal.ready = true
+    if (overlaySignal.pendingOpen) {
+      overlaySignal.pendingOpen = false
+      setOpen(true)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.code === hotkeyCode && (e.metaKey || e.ctrlKey) && e.shiftKey) {
         e.preventDefault()
@@ -252,7 +370,10 @@ export default function Overlay() {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      overlaySignal.ready = false
+      window.removeEventListener('keydown', onKey)
+    }
   }, [state, hotkeyCode])
 
   // Close on outside click (composedPath — we live in a shadow root).
@@ -274,23 +395,56 @@ export default function Overlay() {
   const onPanelKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Esc pops one step; Esc at the persona step closes the panel.
         e.preventDefault()
-        setOpen(false)
+        if (step.name === 'state') popStep()
+        else setOpen(false)
+        return
+      }
+      if (e.key === 'Backspace' && step.name === 'state' && query === '') {
+        // Backspace on an empty query removes the token → persona step.
+        e.preventDefault()
+        popStep()
         return
       }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         setHighlight((i) => {
-          if (flat.length === 0) return 0
+          if (rowCount === 0) return 0
           const delta = e.key === 'ArrowDown' ? 1 : -1
-          return (i + delta + flat.length) % flat.length
+          return (i + delta + rowCount) % rowCount
         })
+        return
+      }
+      if (e.key === 'ArrowRight' && step.name === 'persona') {
+        // → opens the state step — but only once the caret has nowhere left
+        // to go, so text editing in the search input keeps working.
+        const input = searchRef.current
+        const caretAtEnd =
+          !input || (input.selectionStart === query.length && input.selectionEnd === query.length)
+        const target = personaRows[highlight]
+        if (caretAtEnd && target && target.states.length > 0) {
+          e.preventDefault()
+          enterStateStep(target.id)
+        }
         return
       }
       if (e.key === 'Enter') {
         e.preventDefault()
-        const target = flat[highlight]
-        if (target) void doSwitch(target.id)
+        if (step.name === 'persona') {
+          // Enter on a persona ALWAYS switches immediately — default state,
+          // or the persona's current state when re-selecting it (§5).
+          const target = personaRows[highlight]
+          if (target) {
+            void doSwitch(
+              target.id,
+              target.id === state?.activePersonaId ? state.activeStateId : null,
+            )
+          }
+        } else {
+          const target = stateRows[highlight]
+          if (target) void doSwitch(step.personaId, target.stateId)
+        }
         return
       }
       if (e.key === 'Tab') {
@@ -313,7 +467,7 @@ export default function Overlay() {
         }
       }
     },
-    [flat, highlight, doSwitch],
+    [step, query, rowCount, personaRows, stateRows, highlight, state, doSwitch, popStep, enterStateStep],
   )
 
   if (!container) return <div ref={hostRef} data-alias-host="" />
@@ -326,45 +480,107 @@ export default function Overlay() {
   const active = state.personas.find((p) => p.id === state.activePersonaId) ?? null
   const badge = envBadge(state.env)
 
-  let lastGroup: string | null | undefined
   const listChildren: React.ReactNode[] = []
-  for (let i = 0; i < flat.length; i++) {
-    const p = flat[i]!
-    if (p.group !== lastGroup) {
-      lastGroup = p.group
-      if (p.group) {
-        listChildren.push(
-          <div className="group-label" role="presentation" key={`g-${p.group}`}>
-            {p.group}
-          </div>,
-        )
+  if (step.name === 'persona') {
+    let lastGroup: string | null | undefined
+    for (let i = 0; i < personaRows.length; i++) {
+      const p = personaRows[i]!
+      if (p.group !== lastGroup) {
+        lastGroup = p.group
+        if (p.group) {
+          listChildren.push(
+            <div className="group-label" role="presentation" key={`g-${p.group}`}>
+              {p.group}
+            </div>,
+          )
+        }
       }
+      listChildren.push(
+        <button
+          key={p.id}
+          id={`alias-option-${p.id}`}
+          role="option"
+          aria-selected={p.id === state.activePersonaId}
+          className={[
+            'row',
+            p.id === state.activePersonaId ? 'current' : '',
+            i === highlight ? 'highlighted' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          onMouseEnter={() => setHighlight(i)}
+          onClick={() =>
+            void doSwitch(p.id, p.id === state.activePersonaId ? state.activeStateId : null)
+          }
+          type="button"
+        >
+          <span className="row-main">
+            <span className="row-label">{p.label}</span>
+            {p.role ? <span className="role-chip">{p.role}</span> : null}
+            {p.states.length > 0 ? (
+              <span
+                className="states-count"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  enterStateStep(p.id)
+                }}
+              >
+                {statesCountLabel(p.states.length)}
+              </span>
+            ) : null}
+          </span>
+        </button>,
+      )
     }
-    listChildren.push(
-      <button
-        key={p.id}
-        id={`alias-option-${p.id}`}
-        role="option"
-        aria-selected={p.id === state.activePersonaId}
-        className={[
-          'row',
-          p.id === state.activePersonaId ? 'current' : '',
-          i === highlight ? 'highlighted' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        onMouseEnter={() => setHighlight(i)}
-        onClick={() => void doSwitch(p.id)}
-        type="button"
-      >
-        <span className="row-main">
-          <span className="row-label">{p.label}</span>
-          {p.role ? <span className="role-chip">{p.role}</span> : null}
-        </span>
-        {p.scenario ? <span className="row-scenario">{p.scenario}</span> : null}
-      </button>,
-    )
+  } else {
+    for (let i = 0; i < stateRows.length; i++) {
+      const r = stateRows[i]!
+      const isCurrent =
+        step.personaId === state.activePersonaId && r.stateId === state.activeStateId
+      listChildren.push(
+        <button
+          key={r.stateId ?? '__default__'}
+          id={`alias-option-state-${r.stateId ?? 'default'}`}
+          role="option"
+          aria-selected={isCurrent}
+          className={['row', isCurrent ? 'current' : '', i === highlight ? 'highlighted' : '']
+            .filter(Boolean)
+            .join(' ')}
+          onMouseEnter={() => setHighlight(i)}
+          onClick={() => void doSwitch(step.personaId, r.stateId)}
+          type="button"
+        >
+          <span className="row-main">
+            <span className="row-label">{r.label}</span>
+          </span>
+        </button>,
+      )
+    }
   }
+
+  const searchMiss =
+    query.trim() !== '' && rowCount === 0
+      ? step.name === 'persona'
+        ? `No personas match "${query.trim()}"`
+        : `No states match "${query.trim()}"`
+      : null
+
+  const errorSurface = error ? (
+    <div className="error-banner" role="alert">
+      <span className="error-message">{error}</span>
+      <button type="button" className="error-action" onClick={retry}>
+        Retry
+      </button>
+      <button
+        type="button"
+        className="error-action"
+        aria-label="Dismiss"
+        onClick={() => setError(null)}
+      >
+        ✕
+      </button>
+    </div>
+  ) : null
 
   const ui = (
     <div className={`root corner-${corner}`} data-alias-overlay="">
@@ -372,27 +588,56 @@ export default function Overlay() {
         <div
           className="panel"
           role="dialog"
-          aria-label="Cast — switch stand-in"
+          aria-label="alias — switch persona"
           ref={panelRef}
           onKeyDown={onPanelKeyDown}
         >
-          <input
-            ref={searchRef}
-            className="search"
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="alias-listbox"
-            aria-activedescendant={flat[highlight] ? `alias-option-${flat[highlight]!.id}` : undefined}
-            placeholder="Search the cast…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <div className="list" role="listbox" id="alias-listbox" aria-label="Personas">
+          <div className="search-bar">
+            {stepPersona ? <span className="token">{stepPersona.label}</span> : null}
+            <input
+              ref={searchRef}
+              className="search"
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="alias-listbox"
+              aria-activedescendant={
+                step.name === 'persona'
+                  ? personaRows[highlight]
+                    ? `alias-option-${personaRows[highlight]!.id}`
+                    : undefined
+                  : stateRows[highlight]
+                    ? `alias-option-state-${stateRows[highlight]!.stateId ?? 'default'}`
+                    : undefined
+              }
+              placeholder={step.name === 'persona' ? 'Search personas…' : 'Search states…'}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          {errorSurface}
+          {step.name === 'persona' && active && active.states.length > 0 ? (
+            <button type="button" className="change-state" onClick={() => enterStateStep(active.id)}>
+              Change state ›
+            </button>
+          ) : null}
+          <div
+            className="list"
+            role="listbox"
+            id="alias-listbox"
+            aria-label={step.name === 'persona' ? 'Personas' : 'States'}
+          >
             {listChildren.length > 0 ? (
               listChildren
+            ) : searchMiss ? (
+              <div className="empty">{searchMiss}</div>
             ) : (
-              <div className="empty">No stand-ins match.</div>
+              <div className="empty">
+                No personas yet{' '}
+                <a className="empty-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+                  Define one in alias.config.ts →
+                </a>
+              </div>
             )}
           </div>
           <div className="footer">
@@ -402,33 +647,54 @@ export default function Overlay() {
               onClick={() => void doExit()}
               disabled={!state.activePersonaId}
             >
-              Exit to self
+              Back to yourself
             </button>
-            <button type="button" className="footer-action" onClick={() => void copyCallSheet()}>
-              {copied ? 'Copied ✓' : 'Copy call sheet'}
+            <button type="button" className="footer-action" onClick={() => void copyPreviewLink()}>
+              {copied ? 'Link copied ✓' : 'Copy preview link'}
             </button>
             <span className="env-badge" title={`environment: ${state.env}`}>
               {badge}
             </span>
-            <span className="audit-hint">switches are logged</span>
+            <span className="audit-hint">Switches are logged</span>
           </div>
+        </div>
+      ) : null}
+      {!open && error ? (
+        <div className="error-toast" role="alert">
+          <span className="error-message">{error}</span>
+          <button type="button" className="error-action" onClick={retry}>
+            Retry
+          </button>
+          <button
+            type="button"
+            className="error-action"
+            aria-label="Dismiss"
+            onClick={() => setError(null)}
+          >
+            ✕
+          </button>
         </div>
       ) : null}
       <button
         ref={chipRef}
         type="button"
-        className={['chip', active ? 'active' : '', phase === 'rolling' ? 'rolling' : '']
+        className={[
+          'chip',
+          active ? 'active' : '',
+          phase === 'switching' ? 'switching' : '',
+          error ? 'error' : '',
+        ]
           .filter(Boolean)
           .join(' ')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        title="Cast — ⌘⇧A"
+        title="alias — ⌘⇧A"
       >
         {active ? <span className="clap-stripe" aria-hidden="true" /> : null}
-        <SlateMark />
+        <AliasMark />
         <span className="chip-label">
-          {phase === 'rolling' ? 'Rolling…' : active ? active.label : 'Cast'}
+          {phase === 'switching' ? 'Switching…' : active ? active.label : 'You'}
         </span>
         {active ? <span className="chip-badge">{badge}</span> : null}
       </button>

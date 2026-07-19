@@ -102,6 +102,15 @@ export function makeConfig(adapter: AuthAdapter, seedLog?: string[]): ResolvedCo
         label: 'Persona Two',
         identity: { email: 'p-two@personas.local', orgRole: 'owner' },
       },
+      {
+        id: 'p-multi',
+        label: 'Persona Multi',
+        identity: { email: 'p-multi@personas.local', orgRole: 'admin' },
+        states: [
+          { id: 'state-a', label: 'State A', scenario: 'scenario-a' },
+          { id: 'state-b', label: 'State B', scenario: 'scenario-b' },
+        ],
+      },
     ],
     seed: async (scenario, ctx) => {
       seedLog?.push(`seed:${scenario}:${ctx.userId}:${ctx.orgId}`)

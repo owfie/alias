@@ -1,9 +1,10 @@
 import { AUD_CALLSHEET, signToken, verifyToken } from './crypto.js'
 
-/** A scene: route + persona (+ its scenario), as a signed shareable token. */
+/** A scene: route + persona (+ its state/scenario), as a signed shareable token. */
 export interface CallSheetClaims {
   route: string
   personaId: string
+  stateId?: string
   scenarioId?: string
 }
 
@@ -37,11 +38,12 @@ export async function verifyCallSheetToken(
 ): Promise<CallSheetClaims | null> {
   const payload = await verifyToken(secret, AUD_CALLSHEET, token)
   if (!payload) return null
-  const { route, personaId, scenarioId } = payload as Record<string, unknown>
+  const { route, personaId, stateId, scenarioId } = payload as Record<string, unknown>
   if (!isSafeRoute(route) || typeof personaId !== 'string') return null
   return {
     route,
     personaId,
+    ...(typeof stateId === 'string' ? { stateId } : {}),
     ...(typeof scenarioId === 'string' ? { scenarioId } : {}),
   }
 }

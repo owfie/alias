@@ -24,6 +24,14 @@ export interface AliasClientOptions {
 
 export const DEFAULT_BASE_PATH = '/api/__alias__'
 
+/**
+ * Eager ↔ lazy handshake. The overlay chunk loads lazily, so a hotkey press
+ * before it mounts (and before /state answers) would be silently lost. The
+ * always-mounted listener in AliasSwitcher records the press here; the
+ * overlay consumes it as soon as it is ready.
+ */
+export const overlaySignal = { ready: false, pendingOpen: false }
+
 export const AliasOptionsContext = createContext<AliasClientOptions>({})
 
 export function useAliasOptions(): Required<Pick<AliasClientOptions, 'corner' | 'hotkeyCode' | 'basePath'>> &

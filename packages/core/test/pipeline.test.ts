@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ACTIVE_COOKIE,
+  ACTIVE_STATE_COOKIE,
   performExit,
   performSwitch,
   RETURN_COOKIE,
@@ -93,6 +94,52 @@ describe('performSwitch', () => {
       performSwitch({ req: makeRequest(), config, env: makeEnv() }, { personaId: 'nope' }),
     ).rejects.toMatchObject({ status: 404, reason: 'unknown-persona' })
   })
+
+  it('seeds a named state and records it in the active-state cookie', async () => {
+    const { adapter } = makeFakeAdapter()
+    const seedLog: string[] = []
+    const config = makeConfig(adapter, seedLog)
+    const outcome = await performSwitch(
+      { req: makeRequest(), config, env: makeEnv() },
+      { personaId: 'p-multi', stateId: 'state-b' },
+    )
+    expect(seedLog).toEqual(['seed:scenario-b:user-p-multi:org-1'])
+    expect(outcome.audit.scenario).toBe('scenario-b')
+    expect(outcome.setCookies.find((c) => c.name === ACTIVE_STATE_COOKIE)?.value).toBe('state-b')
+  })
+
+  it('defaults to the FIRST state when the persona has states but no scenario', async () => {
+    const { adapter } = makeFakeAdapter()
+    const seedLog: string[] = []
+    const config = makeConfig(adapter, seedLog)
+    const outcome = await performSwitch(
+      { req: makeRequest(), config, env: makeEnv() },
+      { personaId: 'p-multi' },
+    )
+    expect(seedLog).toEqual(['seed:scenario-a:user-p-multi:org-1'])
+    expect(outcome.setCookies.find((c) => c.name === ACTIVE_STATE_COOKIE)?.value).toBe('state-a')
+  })
+
+  it('expires the active-state cookie when switching to a stateless persona', async () => {
+    const { adapter } = makeFakeAdapter()
+    const config = makeConfig(adapter)
+    const outcome = await performSwitch(
+      { req: makeRequest(), config, env: makeEnv() },
+      { personaId: 'p-one' },
+    )
+    expect(outcome.setCookies.find((c) => c.name === ACTIVE_STATE_COOKIE)?.options.maxAge).toBe(0)
+  })
+
+  it('404s on a state the persona does not have', async () => {
+    const { adapter } = makeFakeAdapter()
+    const config = makeConfig(adapter)
+    await expect(
+      performSwitch(
+        { req: makeRequest(), config, env: makeEnv() },
+        { personaId: 'p-multi', stateId: 'nope' },
+      ),
+    ).rejects.toMatchObject({ status: 404, reason: 'unknown-state' })
+  })
 })
 
 describe('performExit', () => {
@@ -122,6 +169,8 @@ describe('performExit', () => {
 
     const active = outcome.setCookies.find((c) => c.name === ACTIVE_COOKIE)
     expect(active?.options.maxAge).toBe(0)
+    const activeState = outcome.setCookies.find((c) => c.name === ACTIVE_STATE_COOKIE)
+    expect(activeState?.options.maxAge).toBe(0)
     const ret = outcome.setCookies.find((c) => c.name === RETURN_COOKIE)
     expect(ret?.options.maxAge).toBe(0)
     expect(outcome.audit).toMatchObject({ action: 'exit', personaId: 'p-one' })

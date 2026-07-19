@@ -1,6 +1,7 @@
 import type { AliasConfig, AuditAction, CookieArtifact } from '@alias-is/core'
 import {
   ACTIVE_COOKIE,
+  ACTIVE_STATE_COOKIE,
   AliasError,
   applyCookies,
   getCookie,
@@ -11,6 +12,7 @@ import {
   performSwitch,
   resolveAliasEnv,
   resolveConfig,
+  resolvePersonaState,
   runGuards,
   verifyCallSheetToken,
 } from '@alias-is/core'
@@ -73,6 +75,7 @@ export function createAliasHandler(config: AliasConfig): AliasHandler {
         return json({
           env: env.name,
           activePersonaId: getCookie(req, ACTIVE_COOKIE),
+          activeStateId: getCookie(req, ACTIVE_STATE_COOKIE),
           intentToken: await mintIntentToken(env.secret!),
           personas: resolved.personas.map((p) => ({
             id: p.id,
@@ -80,6 +83,7 @@ export function createAliasHandler(config: AliasConfig): AliasHandler {
             group: p.group ?? null,
             role: p.identity.orgRole ?? null,
             scenario: p.scenario ?? null,
+            states: (p.states ?? []).map((s) => ({ id: s.id, label: s.label })),
           })),
         })
       }
@@ -92,7 +96,8 @@ export function createAliasHandler(config: AliasConfig): AliasHandler {
           throw new AliasError(400, 'personaId required', 'bad-request')
         }
         const route = isSafeRoute(body.route) ? body.route : null
-        const outcome = await performSwitch(ctx, { personaId: body.personaId, route })
+        const stateId = typeof body.stateId === 'string' ? body.stateId : null
+        const outcome = await performSwitch(ctx, { personaId: body.personaId, stateId, route })
         return json({ ok: true, personaId: outcome.persona.id }, 200, outcome.setCookies)
       }
 
@@ -116,12 +121,24 @@ export function createAliasHandler(config: AliasConfig): AliasHandler {
         if (!isSafeRoute(body.route)) {
           throw new AliasError(400, 'route must be a same-app path', 'bad-request')
         }
+        // Freeze the CURRENT state into the link: an explicit stateId wins
+        // (and must exist); else the minting session's active state, ignored
+        // if it doesn't belong to this persona (stale cookie).
+        const cookieStateId = getCookie(req, ACTIVE_STATE_COOKIE)
+        const stateId =
+          typeof body.stateId === 'string'
+            ? body.stateId
+            : cookieStateId && persona.states?.some((s) => s.id === cookieStateId)
+              ? cookieStateId
+              : null
+        const { state, scenario } = resolvePersonaState(persona, stateId)
         const token = await mintCallSheetToken(
           env.secret!,
           {
             route: body.route,
             personaId: persona.id,
-            ...(persona.scenario ? { scenarioId: persona.scenario } : {}),
+            ...(state ? { stateId: state.id } : {}),
+            ...(scenario ? { scenarioId: scenario } : {}),
           },
           resolved.callSheetTtlSeconds,
         )
@@ -141,6 +158,7 @@ export function createAliasHandler(config: AliasConfig): AliasHandler {
         }
         const outcome = await performSwitch(ctx, {
           personaId: claims.personaId,
+          stateId: claims.stateId ?? null,
           route: claims.route,
           action: 'enter' satisfies AuditAction,
         })

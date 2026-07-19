@@ -11,7 +11,14 @@ const adapter: AuthAdapter = {
 
 const config = {
   adapter,
-  personas: [{ id: 'p', label: 'P', identity: { email: 'p@personas.local' } }],
+  personas: [
+    {
+      id: 'p',
+      label: 'P',
+      identity: { email: 'p@personas.local' },
+      states: [{ id: 's1', label: 'State one', scenario: 'sc-1' }],
+    },
+  ],
   onAudit: () => {},
 }
 
@@ -49,8 +56,14 @@ describe('createAliasHandler environment gating', () => {
     const { GET } = createAliasHandler(config)
     const res = await GET(makeReq('/api/__alias__/state'))
     expect(res.status).toBe(200)
-    const body = (await res.json()) as { personas: unknown[]; intentToken: string }
+    const body = (await res.json()) as {
+      personas: { states: unknown }[]
+      intentToken: string
+      activeStateId: string | null
+    }
     expect(body.personas).toHaveLength(1)
+    expect(body.personas[0]!.states).toEqual([{ id: 's1', label: 'State one' }])
+    expect(body.activeStateId).toBeNull()
     expect(body.intentToken).toBeTruthy()
   })
 

@@ -1,4 +1,5 @@
-import type { AliasConfig, Persona, ResolvedConfig } from './types.js'
+import type { AliasConfig, Persona, PersonaState, ResolvedConfig } from './types.js'
+import { AliasError } from './types.js'
 import { defaultAudit } from './audit.js'
 
 export const DEFAULT_BASE_PATH = '/api/__alias__'
@@ -13,7 +14,51 @@ export function definePersona(persona: Persona): Persona {
   if (!persona.identity?.email) {
     throw new Error(`[alias] persona '${persona.id}' needs identity.email`)
   }
+  if (persona.states) {
+    const seen = new Set<string>()
+    for (const state of persona.states) {
+      if (!state.id || !/^[a-z0-9][a-z0-9-_]*$/i.test(state.id)) {
+        throw new Error(
+          `[alias] persona '${persona.id}': state id must be a url-safe slug, got '${state.id}'`,
+        )
+      }
+      if (!state.label) {
+        throw new Error(`[alias] persona '${persona.id}': state '${state.id}' needs a label`)
+      }
+      if (!state.scenario) {
+        throw new Error(`[alias] persona '${persona.id}': state '${state.id}' needs a scenario`)
+      }
+      if (seen.has(state.id)) {
+        throw new Error(`[alias] persona '${persona.id}': duplicate state id '${state.id}'`)
+      }
+      seen.add(state.id)
+    }
+  }
   return persona
+}
+
+/**
+ * Resolve which state (and therefore scenario) a switch targets. No stateId →
+ * the persona's default: its `scenario` shorthand, else its first state.
+ */
+export function resolvePersonaState(
+  persona: Persona,
+  stateId?: string | null,
+): { state: PersonaState | null; scenario: string | null } {
+  if (stateId) {
+    const state = persona.states?.find((s) => s.id === stateId)
+    if (!state) {
+      throw new AliasError(
+        404,
+        `Unknown state '${stateId}' for persona '${persona.id}'`,
+        'unknown-state',
+      )
+    }
+    return { state, scenario: state.scenario }
+  }
+  if (persona.scenario) return { state: null, scenario: persona.scenario }
+  const first = persona.states?.[0]
+  return first ? { state: first, scenario: first.scenario } : { state: null, scenario: null }
 }
 
 export function defineAliasConfig(config: AliasConfig): AliasConfig {
