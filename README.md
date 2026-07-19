@@ -90,8 +90,8 @@ Set the env vars (below), press **⌘⇧A**, and switch.
 
 One plain vocabulary everywhere: the words in code are the words in the UI.
 The product describes itself in clear, descriptive language — no metaphors to
-decode. (The film-production theme lives on only in the **demo app**, Backlot,
-where it's the fictional company, not the product's voice.)
+decode. (The demo app is **Polynomial**, a Linear-style issue tracker —
+a fictional product, not the product's voice.)
 
 | Concept (code)                                     | UI term / copy        |
 |----------------------------------------------------|-----------------------|
@@ -107,8 +107,10 @@ where it's the fictional company, not the product's voice.)
 
 Config keys and TS types use the left column only. Legacy film terms
 (Stand-in, Cast, Setup, Call sheet, Rolling…, Dailies, Continuity, Slate)
-are retired from product UI as of 2026-07-12; `Overlay.tsx` copy still uses
-some of them until the 1b visual pass lands.
+are retired from product UI as of 2026-07-12; `Overlay.tsx` ships the plain
+copy (`You` / `Switching…` / `Copy preview link` / `Back to yourself`) as of
+2026-07-18. The film-themed Backlot demo app was replaced by Polynomial
+(Linear-style issue tracker) on 2026-07-19.
 
 ## Environment contract
 
@@ -170,7 +172,7 @@ interface AuthAdapter {
 match whatever version your app runs. Nothing provider-specific lives in
 `@alias-is/core` — Auth.js and Clerk adapters are the designed next steps.
 
-## Run the playground (Backlot)
+## Run the playground (Polynomial)
 
 Requires Docker and the [Supabase CLI](https://supabase.com/docs/guides/cli).
 
@@ -179,8 +181,8 @@ pnpm install
 pnpm dev          # builds packages, boots the local stack, starts Next
 ```
 
-Sign in at http://localhost:3210 as `dev@backlot.local` / `backlot-dev`, visit
-**Billing**, press **⌘⇧A**, and watch the page change identity in place —
+Sign in at http://localhost:3210 as `dev@polynomial.local` / `polynomial-dev`, open
+the **Board**, press **⌘⇧A**, and watch the page change identity in place —
 different rows coming back from Postgres per persona.
 
 ```bash
@@ -206,7 +208,7 @@ packages/core              @alias-is/core — pipeline, guards, audit, types
 packages/next              @alias-is/next — handler, provider, switcher overlay
 packages/adapter-supabase  @alias-is/adapter-supabase
 packages/adapter-mock      @alias-is/adapter-mock — in-memory adapter, zero setup
-examples/playground        Backlot: Next 15 + Supabase local stack dogfood app
+examples/playground        Polynomial: Next 15 + Supabase local stack dogfood app
 examples/overlay-lab       overlay iteration lab on the mock adapter (:3220)
 e2e                        Playwright specs
 docs/                      one-pager feature specs

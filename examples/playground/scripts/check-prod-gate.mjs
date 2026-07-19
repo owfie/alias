@@ -20,7 +20,7 @@ const FORBIDDEN = [
   ['service-role key', SERVICE_KEY],
   ['service-role marker', 'service_role'],
   ['overlay marker', 'data-alias-overlay'],
-  ['overlay marker', 'Copy call sheet'],
+  ['overlay marker', 'Copy preview link'],
 ]
 
 function walk(dir, out = []) {

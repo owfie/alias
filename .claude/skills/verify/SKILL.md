@@ -36,4 +36,4 @@ so you never collide with a running dev session.
   restart. **Always rename it back.**
 - Anything reaching `performSwitch`/seed needs the Supabase stack:
   `pnpm stack:ensure` in the playground (ports 553xx on this machine).
-- Dev login: `dev@backlot.local` / `backlot-dev`.
+- Dev login: `dev@polynomial.local` / `polynomial-dev`.

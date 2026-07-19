@@ -39,5 +39,14 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  // Mirror image: an authenticated session has no business on /login. This
+  // also lands alias persona switches made from the login screen somewhere
+  // real instead of re-rendering the form.
+  if (user && request.nextUrl.pathname.startsWith('/login')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/board'
+    return NextResponse.redirect(url)
+  }
+
   return supabaseResponse
 }

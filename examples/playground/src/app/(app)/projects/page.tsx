@@ -1,7 +1,16 @@
 import { redirect } from 'next/navigation'
+import { Box, Globe } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getOrgContext } from '@/lib/data'
-import styles from './projects.module.scss'
+import { PageHeader } from '@/components/page-header'
+import { Badge } from '@/components/ui/badge'
+
+const STATUS_META: Record<string, { label: string; dot: string }> = {
+  planned: { label: 'Planned', dot: 'bg-neutral-400' },
+  in_progress: { label: 'In Progress', dot: 'bg-amber-500' },
+  paused: { label: 'Paused', dot: 'bg-orange-400' },
+  completed: { label: 'Completed', dot: 'bg-indigo-500' },
+}
 
 export default async function ProjectsPage() {
   const ctx = await getOrgContext()
@@ -12,49 +21,69 @@ export default async function ProjectsPage() {
   const supabase = await createClient()
   const { data: projects } = await supabase
     .from('projects')
-    .select('id, name, status, client_visible, org:orgs(name)')
+    .select('id, name, status, client_visible')
     .order('created_at', { ascending: true })
 
-  const isClient = ctx.role === 'client-viewer'
+  const isGuest = ctx.role === 'guest'
 
   return (
-    <section>
-      <header className={styles.head}>
-        <h1>Productions</h1>
-        <p className={styles.sub}>
-          {isClient
-            ? `Shared with you by ${ctx.org.name}. You see what the studio marked client-visible — RLS, not a filter.`
-            : `Everything ${ctx.org.name} has on the boards. Rows are scoped by row-level security — not by the query.`}
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title="Projects"
+        meta={
+          <span>
+            {isGuest
+              ? `Shared with you by ${ctx.org.name} — you see what the team marked shared. RLS, not a filter.`
+              : `${ctx.org.name} · rows are scoped by row-level security, not by the query.`}
+          </span>
+        }
+      />
 
       {projects && projects.length > 0 ? (
-        <ul className={styles.list} data-testid="projects-list">
-          {projects.map((p) => (
-            <li key={p.id} className={styles.row}>
-              <span className={styles.rowName}>
-                {p.name}
+        <ul data-testid="projects-list">
+          {projects.map((p) => {
+            const meta = STATUS_META[p.status] ?? { label: p.status, dot: 'bg-neutral-400' }
+            return (
+              <li
+                key={p.id}
+                className="flex h-10 items-center gap-3 border-b px-4 text-[13px] transition-colors hover:bg-accent/50"
+              >
+                <Box className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-medium">{p.name}</span>
                 {p.client_visible ? (
-                  <span className={styles.clientChip} data-testid="client-chip">
-                    client
-                  </span>
+                  <Badge
+                    variant="outline"
+                    className="h-[18px] gap-1 rounded px-1.5 text-[10px] font-normal text-muted-foreground"
+                    data-testid="client-chip"
+                  >
+                    <Globe className="size-2.5" aria-hidden="true" />
+                    shared
+                  </Badge>
                 ) : null}
-              </span>
-              <span className={styles.status} data-status={p.status}>
-                {p.status.replace(/-/g, ' ')}
-              </span>
-              <span className={styles.rowOrg}>{(p.org as { name?: string } | null)?.name}</span>
-            </li>
-          ))}
+                <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className={`size-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
+                  {meta.label}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       ) : (
-        <div className={styles.empty} data-testid="projects-empty">
-          <div className={styles.emptySlate} aria-hidden="true" />
-          <h2>Nothing on the call board</h2>
-          <p>This company hasn&apos;t staged a production yet. First feature starts here.</p>
-          <button type="button">Start a production</button>
+        <div className="grid flex-1 place-items-center" data-testid="projects-empty">
+          <div className="text-center">
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 grid size-10 place-items-center rounded-lg border border-dashed"
+            >
+              <Box className="size-4 text-muted-foreground" strokeWidth={1.75} />
+            </div>
+            <h2 className="text-sm font-medium">No projects yet</h2>
+            <p className="mt-1 max-w-56 text-xs text-muted-foreground">
+              This workspace hasn&apos;t started anything. The first project starts here.
+            </p>
+          </div>
         </div>
       )}
-    </section>
+    </>
   )
 }

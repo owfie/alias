@@ -9,91 +9,87 @@ export default defineAliasConfig({
     ensureMembership: ensureOrgMembership,
   }),
 
+  // Naming rule (§5): a persona label names a USER TYPE, nothing else. State
+  // descriptors (`Day 13 · no card`, `Year one`) live on the states axis.
   personas: [
     // ── Billing states ───────────────────────────────────────────────────────
     definePersona({
-      id: 'trial-day-13',
-      label: 'Trial user · day 13 · no card',
+      id: 'trial-user',
+      label: 'Trial user',
       group: 'Billing states',
-      // owner, not member: solo trial founder (and 'member' left the role set)
+      // solo trial founder
       identity: { email: 'trial-day-13@personas.local', org: 'trial-co', orgRole: 'owner' },
-      scenario: 'trial-13-no-card',
+      states: [{ id: 'day-13-no-card', label: 'Day 13 · no card', scenario: 'trial-13-no-card' }],
     }),
     definePersona({
-      id: 'expired-card',
-      label: 'Pro · expired card',
+      id: 'pro',
+      label: 'Pro',
       group: 'Billing states',
-      identity: { email: 'expired-card@personas.local', org: 'sunset', orgRole: 'admin' },
-      scenario: 'expired-card',
-    }),
-    definePersona({
-      id: 'seats-full',
-      label: 'Pro · all seats filled',
-      group: 'Billing states',
-      identity: { email: 'seats-full@personas.local', org: 'halcyon', orgRole: 'admin' },
-      scenario: 'seats-full',
+      // One identity; both billing states re-seed the same org (each scenario
+      // fully resets billing/projects/teammates/invoices, so they commute).
+      identity: { email: 'pro@personas.local', org: 'sunset', orgRole: 'admin' },
+      states: [
+        { id: 'expired-card', label: 'Expired card', scenario: 'expired-card' },
+        { id: 'seats-full', label: 'All seats filled', scenario: 'seats-full' },
+      ],
     }),
 
     // ── Roles at Meridian: four identities, ONE scenario. The rows differ
     //    because RLS answers differently per identity — that's the demo. ─────
     definePersona({
       id: 'enterprise-admin',
-      label: 'Owner · Meridian (approver)',
+      label: 'Owner',
       group: 'Roles at Meridian',
       identity: { email: 'enterprise-admin@personas.local', org: 'meridian', orgRole: 'owner' },
       scenario: 'meridian-full',
     }),
     definePersona({
       id: 'meridian-producer',
-      label: 'Producer · Meridian (review queue)',
+      label: 'Lead',
       group: 'Roles at Meridian',
-      identity: { email: 'meridian-producer@personas.local', org: 'meridian', orgRole: 'producer' },
+      identity: { email: 'meridian-producer@personas.local', org: 'meridian', orgRole: 'lead' },
       scenario: 'meridian-full',
     }),
     definePersona({
       id: 'meridian-crew',
-      label: 'Crew · Meridian (submitter)',
+      label: 'Member',
       group: 'Roles at Meridian',
-      identity: { email: 'meridian-crew@personas.local', org: 'meridian', orgRole: 'crew' },
+      identity: { email: 'meridian-crew@personas.local', org: 'meridian', orgRole: 'member' },
       scenario: 'meridian-full',
     }),
     definePersona({
       id: 'meridian-client',
-      label: 'Client viewer · Meridian',
+      label: 'Guest',
       group: 'Roles at Meridian',
-      identity: { email: 'meridian-client@personas.local', org: 'meridian', orgRole: 'client-viewer' },
+      identity: { email: 'meridian-client@personas.local', org: 'meridian', orgRole: 'guest' },
       scenario: 'meridian-full',
     }),
 
     // ── Onboarding ───────────────────────────────────────────────────────────
     definePersona({
-      id: 'new-owner-step-2',
-      label: 'New owner · mid-onboarding',
+      id: 'new-owner',
+      label: 'New owner',
       group: 'Onboarding',
       identity: { email: 'new-owner-step-2@personas.local', org: 'first-light', orgRole: 'owner' },
-      scenario: 'wizard-step-2',
+      states: [{ id: 'mid-onboarding', label: 'Mid-onboarding · step 2', scenario: 'wizard-step-2' }],
     }),
 
-    // ── One identity, two worlds: SAME email, different scenario ────────────
+    // ── One identity, two worlds: SAME email, flipped by state ──────────────
     definePersona({
-      id: 'founders-day-0',
-      label: 'Founder · day zero',
+      id: 'founder',
+      label: 'Founder',
       group: 'One identity, two worlds',
       identity: { email: 'founder@personas.local', org: 'gaffer', orgRole: 'owner' },
-      scenario: 'org-empty',
-    }),
-    definePersona({
-      id: 'founders-year-1',
-      label: 'Founder · year one',
-      group: 'One identity, two worlds',
-      identity: { email: 'founder@personas.local', org: 'gaffer', orgRole: 'owner' },
-      scenario: 'org-established',
+      states: [
+        { id: 'day-zero', label: 'Day zero', scenario: 'org-empty' },
+        { id: 'year-one', label: 'Year one', scenario: 'org-established' },
+      ],
     }),
 
     // ── Fresh starts ─────────────────────────────────────────────────────────
     definePersona({
       id: 'empty-state',
-      label: 'New org · empty state',
+      label: 'New workspace',
       group: 'Fresh starts',
       identity: { email: 'empty-state@personas.local', org: 'blank-slate', orgRole: 'owner' },
       scenario: 'empty-state',

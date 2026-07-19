@@ -1,6 +1,7 @@
 'use client'
+import { LogOut } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import styles from './shell.module.scss'
+import { Button } from '@/components/ui/button'
 
 export function SignOutButton() {
   async function signOut() {
@@ -8,8 +9,16 @@ export function SignOutButton() {
     window.location.assign('/login')
   }
   return (
-    <button type="button" className={styles.signOut} onClick={() => void signOut()}>
-      Sign out
-    </button>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="ml-auto size-6 shrink-0 text-muted-foreground"
+      onClick={() => void signOut()}
+      title="Sign out"
+    >
+      <LogOut className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">Sign out</span>
+    </Button>
   )
 }

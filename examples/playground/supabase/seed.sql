@@ -5,7 +5,7 @@
 -- hook in src/alias.config.ts on every switch (idempotent, identity-scoped).
 
 -- ── The one human dev login ──────────────────────────────────────────────────
--- dev@backlot.local / backlot-dev  (documented in README and .env.example)
+-- dev@polynomial.local / polynomial-dev  (documented in README and .env.example)
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -14,10 +14,10 @@ insert into auth.users (
 ) values (
   '00000000-0000-0000-0000-000000000000',
   '00000000-0000-4000-8000-000000000001',
-  'authenticated', 'authenticated', 'dev@backlot.local',
-  extensions.crypt('backlot-dev', extensions.gen_salt('bf')),
+  'authenticated', 'authenticated', 'dev@polynomial.local',
+  extensions.crypt('polynomial-dev', extensions.gen_salt('bf')),
   now(),
-  '{"provider":"email","providers":["email"]}', '{"name":"Backlot Dev"}',
+  '{"provider":"email","providers":["email"]}', '{"name":"Polynomial Dev"}',
   now(), now(), '', '', '', '', '', now()
 );
 
@@ -30,15 +30,15 @@ insert into auth.identities (
   '00000000-0000-4000-8000-000000000001',
   jsonb_build_object(
     'sub', '00000000-0000-4000-8000-000000000001',
-    'email', 'dev@backlot.local',
+    'email', 'dev@polynomial.local',
     'email_verified', true
   ),
   'email', now(), now(), now()
 );
 
 -- ── The persona cast: fixed-UUID fixture users ──────────────────────────────
--- Scenario seeds attribute rows across identities (change_requests.submitted_by
--- etc.), which needs deterministic user ids BEFORE anyone switches. The
+-- Scenario seeds attribute rows across identities (issues.created_by etc.),
+-- which needs deterministic user ids BEFORE anyone switches. The
 -- adapter finds these by email and reconciles password/metadata on every
 -- switch, so pre-seeding them is exactly equivalent to a first switch having
 -- happened. Passwords here are placeholders — rotated on first mint.
@@ -75,16 +75,22 @@ select
 from auth.users u
 where u.email like '%@personas.local';
 
--- ── The dev's own production company ────────────────────────────────────────
+-- ── The dev's own workspace ─────────────────────────────────────────────────
 insert into public.orgs (id, slug, name) values
-  ('00000000-0000-4000-8000-0000000000a1', 'backlot-hq', 'Backlot HQ');
+  ('00000000-0000-4000-8000-0000000000a1', 'polynomial-hq', 'Polynomial HQ');
 
 insert into public.members (org_id, user_id, role) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', 'owner');
 
 insert into public.projects (org_id, name, status) values
-  ('00000000-0000-4000-8000-0000000000a1', 'The Long Take', 'in-production'),
-  ('00000000-0000-4000-8000-0000000000a1', 'Golden Hour', 'post-production');
+  ('00000000-0000-4000-8000-0000000000a1', 'Mobile app', 'in_progress'),
+  ('00000000-0000-4000-8000-0000000000a1', 'API v2', 'planned');
+
+insert into public.issues (org_id, number, title, status, priority, assignee) values
+  ('00000000-0000-4000-8000-0000000000a1', 1, 'Set up CI for the mobile repo', 'done', 'medium', 'Polynomial Dev'),
+  ('00000000-0000-4000-8000-0000000000a1', 2, 'Fix OAuth redirect loop on Safari', 'in_progress', 'urgent', 'Polynomial Dev'),
+  ('00000000-0000-4000-8000-0000000000a1', 3, 'Empty state for search results', 'todo', 'low', null),
+  ('00000000-0000-4000-8000-0000000000a1', 4, 'Rate-limit the webhooks endpoint', 'backlog', 'high', null);
 
 insert into public.billing_state (org_id, plan, card_status, seats) values
   ('00000000-0000-4000-8000-0000000000a1', 'pro', 'valid', 5);

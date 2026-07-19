@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getOrgContext } from '@/lib/data'
-import { money } from '@/lib/approvals'
-import styles from './invoices.module.scss'
+import { money } from '@/lib/format'
+import { PageHeader } from '@/components/page-header'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
 interface Invoice {
   id: string
@@ -17,17 +19,17 @@ export default async function InvoicesPage() {
   if (!ctx) redirect('/login')
 
   // The chrome check mirrors RLS (invoices_select is owner/admin only); a
-  // producer poking the URL directly gets zero rows either way.
+  // lead poking the URL directly gets zero rows either way.
   if (!ctx.can.seeInvoices) {
     return (
-      <section>
-        <header className={styles.head}>
-          <h1>Invoices</h1>
-        </header>
-        <div className={styles.blocked} data-testid="invoices-not-available">
-          <p>Billing history is owner/admin territory. Same org, different rows.</p>
+      <>
+        <PageHeader title="Invoices" />
+        <div className="grid flex-1 place-items-center" data-testid="invoices-not-available">
+          <p className="max-w-64 text-center text-xs text-muted-foreground">
+            Billing history is owner/admin territory. Same workspace, different rows.
+          </p>
         </div>
-      </section>
+      </>
     )
   }
 
@@ -39,42 +41,48 @@ export default async function InvoicesPage() {
     .returns<Invoice[]>()
 
   return (
-    <section>
-      <header className={styles.head}>
-        <h1>Invoices</h1>
-        <p className={styles.sub}>{ctx.org.name} · billing history</p>
-      </header>
+    <>
+      <PageHeader title="Invoices" meta={<span>{ctx.org.name} · billing history</span>} />
 
       {invoices && invoices.length > 0 ? (
-        <table className={styles.table} data-testid="invoices-list">
+        <table className="mx-4 my-3 max-w-2xl text-[13px]" data-testid="invoices-list">
           <thead>
-            <tr>
-              <th>Number</th>
-              <th>Issued</th>
-              <th>Amount</th>
-              <th>Status</th>
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="py-2 font-medium">Number</th>
+              <th className="py-2 font-medium">Issued</th>
+              <th className="py-2 font-medium">Amount</th>
+              <th className="py-2 font-medium">Status</th>
             </tr>
           </thead>
           <tbody>
             {invoices.map((inv) => (
-              <tr key={inv.id} data-testid="invoice-row" data-status={inv.status}>
-                <td className={styles.mono}>{inv.number}</td>
-                <td>{inv.issued_at}</td>
-                <td className={styles.mono}>{money(inv.amount_cents)}</td>
-                <td>
-                  <span className={styles.status} data-status={inv.status}>
+              <tr key={inv.id} className="border-b" data-testid="invoice-row" data-status={inv.status}>
+                <td className="py-2 tabular-nums">{inv.number}</td>
+                <td className="py-2 text-muted-foreground">{inv.issued_at}</td>
+                <td className="py-2 tabular-nums">{money(inv.amount_cents)}</td>
+                <td className="py-2">
+                  <Badge
+                    variant="outline"
+                    data-status={inv.status}
+                    className={cn(
+                      'h-[18px] rounded px-1.5 text-[10px] font-medium',
+                      inv.status === 'paid' && 'text-muted-foreground',
+                      inv.status === 'failed' && 'border-destructive/40 text-destructive',
+                      inv.status === 'open' && 'border-amber-500/40 text-amber-600',
+                    )}
+                  >
                     {inv.status}
-                  </span>
+                  </Badge>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-        <div className={styles.empty} data-testid="invoices-empty">
-          <p>No invoices yet.</p>
+        <div className="grid flex-1 place-items-center" data-testid="invoices-empty">
+          <p className="text-xs text-muted-foreground">No invoices yet.</p>
         </div>
       )}
-    </section>
+    </>
   )
 }

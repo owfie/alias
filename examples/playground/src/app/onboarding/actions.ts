@@ -25,18 +25,18 @@ async function patch(orgId: string, values: Record<string, unknown>) {
   revalidatePath('/onboarding')
 }
 
-export async function saveStudioProfile(formData: FormData) {
+export async function saveWorkspaceProfile(formData: FormData) {
   const ctx = await requireCtx()
   await patch(ctx.org.id, {
     studio_profile: {
       name: String(formData.get('name') ?? '').trim(),
-      kind: String(formData.get('kind') ?? 'indie'),
+      kind: String(formData.get('kind') ?? 'startup'),
     },
     current_step: 2,
   })
 }
 
-export async function saveFirstProduction(formData: FormData) {
+export async function saveFirstProject(formData: FormData) {
   const ctx = await requireCtx()
   await patch(ctx.org.id, {
     first_production: String(formData.get('first_production') ?? '').trim() || null,
@@ -70,7 +70,7 @@ export async function finish() {
   const ctx = await requireCtx()
   const supabase = await createClient()
 
-  // Stage the first production named in step 2 (idempotent by name).
+  // Stage the first project named in step 2 (idempotent by name).
   const { data: onboarding } = await supabase
     .from('org_onboarding')
     .select('first_production')
@@ -87,10 +87,10 @@ export async function finish() {
     if (!existing) {
       await supabase
         .from('projects')
-        .insert({ org_id: ctx.org.id, name, status: 'development' })
+        .insert({ org_id: ctx.org.id, name, status: 'planned' })
     }
   }
 
   await patch(ctx.org.id, { completed_at: new Date().toISOString() })
-  redirect('/projects')
+  redirect('/board')
 }

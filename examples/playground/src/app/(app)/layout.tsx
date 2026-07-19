@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import {
+  ChartNoAxesColumn,
+  CreditCard,
+  LayoutGrid,
+  Box,
+  Users,
+} from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getOrgContext } from '@/lib/data'
+import { NavLink } from '@/components/nav-link'
+import { Badge } from '@/components/ui/badge'
 import { SignOutButton } from './SignOutButton'
-import styles from './shell.module.scss'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await getOrgContext()
@@ -13,7 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Owners/admins with an unfinished onboarding wizard land back in it —
   // progress is server-side state, which is why mid-wizard personas exist.
   // (/onboarding lives outside this layout group; no redirect loop.)
-  if (ctx.can.manageTeam) {
+  if (ctx.can.manageMembers) {
     const supabase = await createClient()
     const { data: onboarding } = await supabase
       .from('org_onboarding')
@@ -24,46 +31,69 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.brand}>
-          <span className={styles.mark} aria-hidden="true" />
-          <span className={styles.name}>Backlot</span>
-          <span className={styles.org} data-testid="org-name">
+    <div className="flex h-dvh bg-secondary text-[13px]">
+      <aside className="flex w-[15rem] shrink-0 flex-col gap-4 px-3 py-3">
+        <div className="flex items-center gap-2 px-1">
+          <span
+            aria-hidden="true"
+            className="grid size-5 shrink-0 place-items-center rounded bg-primary text-[11px] font-bold text-primary-foreground"
+          >
+            {ctx.org.name.charAt(0)}
+          </span>
+          <span className="truncate font-semibold" data-testid="org-name">
             {ctx.org.name}
           </span>
-          <span className={styles.role} data-testid="org-role">
+          <Badge
+            variant="outline"
+            className="ml-auto h-[18px] shrink-0 rounded px-1.5 text-[10px] font-medium text-muted-foreground"
+            data-testid="org-role"
+          >
             {ctx.role}
-          </span>
+          </Badge>
         </div>
-        <nav className={styles.nav} aria-label="Primary">
-          <Link href="/projects" data-testid="nav-productions">
-            Productions
-          </Link>
-          {ctx.can.seeApprovals ? (
-            <Link href="/approvals" data-testid="nav-approvals">
-              Approvals
-            </Link>
+
+        <nav className="flex flex-col gap-px" aria-label="Primary">
+          <NavLink href="/board" testId="nav-board">
+            <LayoutGrid className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            Board
+          </NavLink>
+          <NavLink href="/projects" testId="nav-projects">
+            <Box className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            Projects
+          </NavLink>
+          {ctx.can.seeMembers ? (
+            <NavLink href="/insights" testId="nav-insights">
+              <ChartNoAxesColumn className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              Insights
+            </NavLink>
           ) : null}
-          {ctx.can.seeTeam ? (
-            <Link href="/team" data-testid="nav-team">
-              Team
-            </Link>
+          {ctx.can.seeMembers ? (
+            <NavLink href="/members" testId="nav-members">
+              <Users className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              Members
+            </NavLink>
           ) : null}
           {ctx.can.seeBilling ? (
-            <Link href="/settings/billing" data-testid="nav-billing">
+            <NavLink href="/settings/billing" testId="nav-billing">
+              <CreditCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
               Billing
-            </Link>
+            </NavLink>
           ) : null}
         </nav>
-        <div className={styles.session}>
-          <span className={styles.user} data-testid="session-email">
+
+        <div className="mt-auto flex items-center gap-2 px-1">
+          <span className="truncate text-xs text-muted-foreground" data-testid="session-email">
             {ctx.userEmail}
           </span>
           <SignOutButton />
         </div>
-      </header>
-      <main className={styles.main}>{children}</main>
+      </aside>
+
+      <main className="min-w-0 flex-1 py-2 pr-2">
+        <div className="flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-xs">
+          {children}
+        </div>
+      </main>
     </div>
   )
 }
