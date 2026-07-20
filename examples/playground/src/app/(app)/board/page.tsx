@@ -5,6 +5,7 @@ import type { Issue } from '@/lib/issues'
 import { PageHeader } from '@/components/page-header'
 import { StatusIcon } from '@/components/status-icon'
 import { BoardView } from './board-view'
+import { NewIssue } from './new-issue'
 
 export default async function BoardPage() {
   const ctx = await getOrgContext()
@@ -24,11 +25,14 @@ export default async function BoardPage() {
       <PageHeader
         title="Board"
         meta={
-          <span data-testid="board-scope">
-            {ctx.role === 'guest'
-              ? `Issues shared with you by ${ctx.org.name} — the rows are RLS, not a filter.`
-              : `${issues.length} issues · every row is what row-level security says you may see.`}
-          </span>
+          <>
+            <span data-testid="board-scope">
+              {ctx.role === 'guest'
+                ? `Issues shared with you by ${ctx.org.name} — the rows are RLS, not a filter.`
+                : `${issues.length} issues · every row is what row-level security says you may see.`}
+            </span>
+            {ctx.can.moveIssues ? <NewIssue /> : null}
+          </>
         }
       />
 
@@ -45,6 +49,11 @@ export default async function BoardPage() {
             <p className="mt-1 max-w-56 text-xs text-muted-foreground">
               This workspace is a blank slate. The first issue starts the board.
             </p>
+            {ctx.can.moveIssues ? (
+              <div className="mt-4 flex justify-center">
+                <NewIssue />
+              </div>
+            ) : null}
           </div>
         </div>
       ) : (
