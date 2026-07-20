@@ -2,12 +2,21 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
+import {
+  AnimatePresence,
+  MotionConfig,
+  animate,
+  motion,
+  useMotionValue,
+  type Transition,
+} from 'motion/react'
 import { overlaySignal, useAliasOptions } from '../context.js'
 import { overlayCss } from './overlay.css.js'
 
@@ -35,6 +44,12 @@ interface OverlayState {
 
 type Phase = 'idle' | 'switching'
 
+/** The chip/toolbar is ONE anchored box that changes shape. */
+type View = 'chip' | 'toolbar'
+
+/** Panels are a second surface above the box; at most one is open. */
+type Panel = 'picker' | 'env' | 'settings' | null
+
 /** Two-step picker (§5): who first, then (opt-in, never blocking) which state. */
 type Step = { name: 'persona' } | { name: 'state'; personaId: string }
 
@@ -49,18 +64,79 @@ const CACHE_LIB_GLOBALS = [
 ]
 
 const DOCS_URL = 'https://alias.is/docs'
+const HIDDEN_KEY = 'alias:hidden'
+
+// §6 motion tokens — the soft spring drives the chip↔toolbar container morph,
+// the fast fade swaps the face content mid-morph. Mirrors the two CSS tokens.
+//
+// The morph animates the box's real WIDTH, never a scale transform: every
+// shape is 44px tall, so width is the only axis that moves, and animating it
+// for real keeps the 1px border and the 12px radius exact. A `layout` morph
+// would scale-project instead, which visibly flattens the radius (motion
+// writes a percentage correction resolved against the wrong box) and
+// double-transforms both faces while they cross-fade.
+const MORPH_SPRING: Transition = { type: 'spring', stiffness: 380, damping: 32 }
+const FACE_FADE: Transition = { duration: 0.13, ease: 'easeOut' }
+
+// Layout effect on the client, plain effect on the server (where it never
+// runs) — measuring before paint is what keeps the first frame flash-free.
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 function AliasMark() {
-  // The alias mark — monochrome, currentColor.
+  // PLACEHOLDER mark — a neutral rounded square, deliberately not a logo.
+  // The real mark is owed to the Figma round; this replaced the film-era
+  // clapperboard so nothing in the product still reads as Backlot.
   return (
-    <svg className="mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        fill="currentColor"
-        d="M1 6h14v8.2c0 .44-.36.8-.8.8H1.8a.8.8 0 0 1-.8-.8V6Zm0-1 .5-3.2a.8.8 0 0 1 .92-.66L14.7 3.1c.44.07.73.48.66.92L15 5H1Zm3.1-2.9L3 4h2.4l1.1-1.9-2.4.1Zm4.3-.3L7.3 3.7h2.4l1.1-1.9-2.4.1Zm4.3-.3-1.1 1.9h2.28l.32-1.7-1.5-.2Z"
+    <svg className="mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect
+        x="3.25"
+        y="3.25"
+        width="13.5"
+        height="13.5"
+        rx="4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
       />
     </svg>
   )
 }
+
+function icon(path: string, size = 14) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={path} />
+    </svg>
+  )
+}
+
+const IconSwap = () => icon('M4 6.5h11m0 0-3-3m3 3-3 3M16 13.5H5m0 0 3-3m-3 3 3 3')
+const IconX = () => icon('M5.5 5.5l9 9m0-9-9 9')
+const IconExit = () => icon('M9 4H5.5v12H9M12.5 10H18m0 0-2.7-2.7M18 10l-2.7 2.7', 15)
+const IconEnv = () => (
+  <svg width={14} height={14} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true" focusable="false">
+    <ellipse cx="10" cy="5" rx="6.5" ry="2.6" />
+    <path d="M3.5 5v10c0 1.44 2.91 2.6 6.5 2.6s6.5-1.16 6.5-2.6V5M3.5 10c0 1.44 2.91 2.6 6.5 2.6s6.5-1.16 6.5-2.6" />
+  </svg>
+)
+const IconSliders = () => (
+  <svg width={14} height={14} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true" focusable="false">
+    <path d="M3 6h14M3 14h14" />
+    <circle cx="12.5" cy="6" r="2" fill="var(--bg)" />
+    <circle cx="7.5" cy="14" r="2" fill="var(--bg)" />
+  </svg>
+)
 
 /** The badge shows the real environment name (§5) — 'local' for development. */
 function envBadge(env: string): string {
@@ -86,13 +162,50 @@ export default function Overlay() {
 
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const [state, setState] = useState<OverlayState | null>(null)
-  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<View>('chip')
+  const [panel, setPanel] = useState<Panel>(null)
   const [step, setStep] = useState<Step>({ name: 'persona' })
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [copied, setCopied] = useState(false)
+  const [reportCopied, setReportCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hiddenForSession, setHiddenForSession] = useState(false)
+
+  const pickerOpen = panel === 'picker'
+
+  // Which of the three shapes the box currently wears. Declared up here (not
+  // at render time) because the measuring effect below depends on it.
+  const boxView: 'switching' | 'toolbar' | 'chip' = phase === 'switching' ? 'switching' : view
+
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const boxWidth = useMotionValue(44)
+  const sized = useRef(false)
+
+  // The faces are absolutely positioned, so they contribute no layout width —
+  // the box's width is driven from the active face's natural (max-content)
+  // width instead. A ResizeObserver covers content that changes while a face
+  // stays mounted (persona label, env badge, the hover-revealed exit button).
+  useIsoLayoutEffect(() => {
+    const face = boxRef.current?.querySelector<HTMLElement>(`.face-${boxView}`)
+    if (!face) return
+    const apply = () => {
+      const next = face.offsetWidth + 2 // + 1px border per side (border-box)
+      if (next <= 2) return
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!sized.current || reduced) {
+        sized.current = true
+        boxWidth.set(next)
+      } else {
+        animate(boxWidth, next, MORPH_SPRING)
+      }
+    }
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(face)
+    return () => ro.disconnect()
+  }, [boxView, boxWidth, container, state, hiddenForSession])
 
   // Shadow Root: guarantees zero style bleed in either direction. Styles are
   // the compiled overlay.scss string injected as a constructable stylesheet.
@@ -112,6 +225,14 @@ export default function Overlay() {
     const mount = document.createElement('div')
     root.appendChild(mount)
     setContainer(mount)
+  }, [])
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(HIDDEN_KEY) === '1') setHiddenForSession(true)
+    } catch {
+      // storage unavailable (sandboxed iframe) — overlay simply stays visible
+    }
   }, [])
 
   // Reaching this component at all means NEXT_PUBLIC_ALIAS_ENABLED=true, so a
@@ -210,16 +331,16 @@ export default function Overlay() {
 
   const rowCount = step.name === 'persona' ? personaRows.length : stateRows.length
 
-  // Leaving the panel always resets to the persona step with a blank query.
+  // Leaving the picker always resets to the persona step with a blank query.
   useEffect(() => {
-    if (!open) {
+    if (!pickerOpen) {
       setStep({ name: 'persona' })
       setQuery('')
     }
-  }, [open])
+  }, [pickerOpen])
 
   useEffect(() => {
-    if (!open || !state) return
+    if (!pickerOpen || !state) return
     if (step.name === 'persona') {
       const activeIdx = personaRows.findIndex((p) => p.id === state.activePersonaId)
       setHighlight(activeIdx >= 0 ? activeIdx : 0)
@@ -230,7 +351,17 @@ export default function Overlay() {
           : -1
       setHighlight(activeIdx >= 0 ? activeIdx : 0)
     }
-  }, [open, step, query, personaRows, stateRows, state])
+  }, [pickerOpen, step, query, personaRows, stateRows, state])
+
+  const openPicker = useCallback(() => {
+    setView('toolbar')
+    setPanel('picker')
+  }, [])
+
+  const collapseAll = useCallback(() => {
+    setPanel(null)
+    setView('chip')
+  }, [])
 
   const applyChange = useCallback(async () => {
     if (onPersonaChange) {
@@ -283,7 +414,7 @@ export default function Overlay() {
       lastActionRef.current = { kind: 'switch', personaId, stateId }
       setError(null)
       setPhase('switching')
-      setOpen(false)
+      collapseAll()
       const result = await post('switch', { personaId, stateId, route: currentRoute() })
       if (result.ok) {
         await applyChange()
@@ -293,7 +424,7 @@ export default function Overlay() {
         setError(result.message)
       }
     },
-    [phase, post, applyChange],
+    [phase, post, applyChange, collapseAll],
   )
 
   const doExit = useCallback(async () => {
@@ -301,7 +432,7 @@ export default function Overlay() {
     lastActionRef.current = { kind: 'exit' }
     setError(null)
     setPhase('switching')
-    setOpen(false)
+    collapseAll()
     const result = await post('exit', { route: currentRoute() })
     if (result.ok) {
       await applyChange()
@@ -310,7 +441,7 @@ export default function Overlay() {
       setPhase('idle')
       setError(result.message)
     }
-  }, [phase, post, applyChange])
+  }, [phase, post, applyChange, collapseAll])
 
   const retry = useCallback(() => {
     const last = lastActionRef.current
@@ -353,20 +484,29 @@ export default function Overlay() {
     searchRef.current?.focus()
   }, [])
 
-  // Hotkey: ⌘/Ctrl+Shift+<hotkeyCode> toggles the panel (default ⌘⇧A). The
-  // eager listener in AliasSwitcher covers keystrokes before this mounts;
-  // consume anything it captured, then take over.
+  // Hotkey: ⌘/Ctrl+Shift+<hotkeyCode> toggles the picker (default ⌘⇧A) — it
+  // opens the personas panel directly, toolbar underneath. The eager listener
+  // in AliasSwitcher covers keystrokes before this mounts; consume anything it
+  // captured, then take over. Esc walks down one rung: panel → toolbar → chip.
   useEffect(() => {
     if (!state) return
     overlaySignal.ready = true
     if (overlaySignal.pendingOpen) {
       overlaySignal.pendingOpen = false
-      setOpen(true)
+      openPicker()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.code === hotkeyCode && (e.metaKey || e.ctrlKey) && e.shiftKey) {
         e.preventDefault()
-        setOpen((v) => !v)
+        if (panel === 'picker') collapseAll()
+        else openPicker()
+        return
+      }
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        // The picker handles its own Esc (step pop / close); this catches the
+        // env/settings panels and the bare toolbar.
+        if (panel === 'env' || panel === 'settings') setPanel(null)
+        else if (panel === null && view === 'toolbar') setView('chip')
       }
     }
     window.addEventListener('keydown', onKey)
@@ -374,31 +514,32 @@ export default function Overlay() {
       overlaySignal.ready = false
       window.removeEventListener('keydown', onKey)
     }
-  }, [state, hotkeyCode])
+  }, [state, hotkeyCode, panel, view, openPicker, collapseAll])
 
-  // Close on outside click (composedPath — we live in a shadow root).
+  // Collapse on outside click (composedPath — we live in a shadow root).
   useEffect(() => {
-    if (!open) return
+    if (panel === null && view === 'chip') return
     const host = hostRef.current
     const onDown = (e: MouseEvent) => {
-      if (host && !e.composedPath().includes(host)) setOpen(false)
+      if (host && !e.composedPath().includes(host)) collapseAll()
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  }, [panel, view, collapseAll])
 
   useEffect(() => {
-    if (open) searchRef.current?.focus()
-    else chipRef.current?.focus()
-  }, [open])
+    if (pickerOpen) searchRef.current?.focus()
+    else if (view === 'chip') chipRef.current?.focus()
+  }, [pickerOpen, view])
 
   const onPanelKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
       if (e.key === 'Escape') {
-        // Esc pops one step; Esc at the persona step closes the panel.
+        // Esc pops one step; Esc at the persona step closes the picker (the
+        // toolbar stays — it is the way back).
         e.preventDefault()
         if (step.name === 'state') popStep()
-        else setOpen(false)
+        else setPanel(null)
         return
       }
       if (e.key === 'Backspace' && step.name === 'state' && query === '') {
@@ -449,15 +590,15 @@ export default function Overlay() {
       }
       if (e.key === 'Tab') {
         // Focus trap: cycle within the panel.
-        const panel = panelRef.current
-        if (!panel) return
+        const panelEl = panelRef.current
+        if (!panelEl) return
         const focusables = Array.from(
-          panel.querySelectorAll<HTMLElement>('button:not([disabled]), input'),
+          panelEl.querySelectorAll<HTMLElement>('button:not([disabled]), input'),
         )
         if (focusables.length === 0) return
         const first = focusables[0]!
         const last = focusables[focusables.length - 1]!
-        const active = (panel.getRootNode() as ShadowRoot).activeElement
+        const active = (panelEl.getRootNode() as ShadowRoot).activeElement
         if (!e.shiftKey && active === last) {
           e.preventDefault()
           first.focus()
@@ -470,15 +611,51 @@ export default function Overlay() {
     [step, query, rowCount, personaRows, stateRows, highlight, state, doSwitch, popStep, enterStateStep],
   )
 
+  const copyReport = useCallback(async () => {
+    if (!state) return
+    const active = state.personas.find((p) => p.id === state.activePersonaId) ?? null
+    const stateLabel = active?.states.find((s) => s.id === state.activeStateId)?.label ?? null
+    const persona = active ? `${active.label}${stateLabel ? ` · ${stateLabel}` : ''}` : 'You'
+    const report = [
+      'alias report',
+      `env         ${envBadge(state.env)}`,
+      `deployment  ${window.location.host}`,
+      `persona     ${persona}`,
+      `url         ${currentRoute()}`,
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(report)
+      setReportCopied(true)
+      window.setTimeout(() => setReportCopied(false), 1600)
+    } catch {
+      console.info(`[alias] report:\n${report}`)
+    }
+  }, [state])
+
+  const hideForSession = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(HIDDEN_KEY, '1')
+    } catch {
+      // storage unavailable — hide for this render anyway
+    }
+    setHiddenForSession(true)
+  }, [])
+
   if (!container) return <div ref={hostRef} data-alias-host="" />
 
-  if (!state) {
-    // Handler said no (disabled / production / misconfigured): render nothing.
+  if (!state || hiddenForSession) {
+    // Handler said no (disabled / production / misconfigured), or the user
+    // asked for a clean screen this session: render nothing.
     return <div ref={hostRef} data-alias-host="" />
   }
 
   const active = state.personas.find((p) => p.id === state.activePersonaId) ?? null
+  const activeStateLabel = active?.states.find((s) => s.id === state.activeStateId)?.label ?? null
+  const identityLine = active
+    ? `${active.label}${activeStateLabel ? ` · ${activeStateLabel}` : ''}`
+    : 'You'
   const badge = envBadge(state.env)
+  const hotkeyLabel = `⌘⇧${hotkeyCode.replace(/^Key/, '')}`
 
   const listChildren: React.ReactNode[] = []
   if (step.name === 'persona') {
@@ -582,123 +759,292 @@ export default function Overlay() {
     </div>
   ) : null
 
-  const ui = (
-    <div className={`root corner-${corner}`} data-alias-overlay="">
-      {open ? (
-        <div
-          className="panel"
-          role="dialog"
-          aria-label="alias — switch persona"
-          ref={panelRef}
-          onKeyDown={onPanelKeyDown}
-        >
-          <div className="search-bar">
-            {stepPersona ? <span className="token">{stepPersona.label}</span> : null}
-            <input
-              ref={searchRef}
-              className="search"
-              type="text"
-              role="combobox"
-              aria-expanded="true"
-              aria-controls="alias-listbox"
-              aria-activedescendant={
-                step.name === 'persona'
-                  ? personaRows[highlight]
-                    ? `alias-option-${personaRows[highlight]!.id}`
-                    : undefined
-                  : stateRows[highlight]
-                    ? `alias-option-state-${stateRows[highlight]!.stateId ?? 'default'}`
-                    : undefined
-              }
-              placeholder={step.name === 'persona' ? 'Search personas…' : 'Search states…'}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          {errorSurface}
-          {step.name === 'persona' && active && active.states.length > 0 ? (
-            <button type="button" className="change-state" onClick={() => enterStateStep(active.id)}>
-              Change state ›
-            </button>
-          ) : null}
-          <div
-            className="list"
-            role="listbox"
-            id="alias-listbox"
-            aria-label={step.name === 'persona' ? 'Personas' : 'States'}
-          >
-            {listChildren.length > 0 ? (
-              listChildren
-            ) : searchMiss ? (
-              <div className="empty">{searchMiss}</div>
-            ) : (
-              <div className="empty">
-                No personas yet{' '}
-                <a className="empty-link" href={DOCS_URL} target="_blank" rel="noreferrer">
-                  Define one in alias.config.ts →
-                </a>
-              </div>
-            )}
-          </div>
-          <div className="footer">
-            <button
-              type="button"
-              className="footer-action"
-              onClick={() => void doExit()}
-              disabled={!state.activePersonaId}
-            >
-              Back to yourself
-            </button>
-            <button type="button" className="footer-action" onClick={() => void copyPreviewLink()}>
-              {copied ? 'Link copied ✓' : 'Copy preview link'}
-            </button>
-            <span className="env-badge" title={`environment: ${state.env}`}>
-              {badge}
-            </span>
-            <span className="audit-hint">Switches are logged</span>
-          </div>
-        </div>
+  const pickerPanel = (
+    <div
+      className="panel picker"
+      role="dialog"
+      aria-label="alias — switch persona"
+      ref={panelRef}
+      onKeyDown={onPanelKeyDown}
+    >
+      <div className="search-bar">
+        {stepPersona ? <span className="token">{stepPersona.label}</span> : null}
+        <input
+          ref={searchRef}
+          className="search"
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="alias-listbox"
+          aria-activedescendant={
+            step.name === 'persona'
+              ? personaRows[highlight]
+                ? `alias-option-${personaRows[highlight]!.id}`
+                : undefined
+              : stateRows[highlight]
+                ? `alias-option-state-${stateRows[highlight]!.stateId ?? 'default'}`
+                : undefined
+          }
+          placeholder={step.name === 'persona' ? 'Search personas…' : 'Search states…'}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {errorSurface}
+      {step.name === 'persona' && active && active.states.length > 0 ? (
+        <button type="button" className="change-state" onClick={() => enterStateStep(active.id)}>
+          Change state ›
+        </button>
       ) : null}
-      {!open && error ? (
-        <div className="error-toast" role="alert">
-          <span className="error-message">{error}</span>
-          <button type="button" className="error-action" onClick={retry}>
-            Retry
+      <div
+        className="list"
+        role="listbox"
+        id="alias-listbox"
+        aria-label={step.name === 'persona' ? 'Personas' : 'States'}
+      >
+        {listChildren.length > 0 ? (
+          listChildren
+        ) : searchMiss ? (
+          <div className="empty">{searchMiss}</div>
+        ) : (
+          <div className="empty">
+            No personas yet{' '}
+            <a className="empty-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+              Define one in alias.config.ts →
+            </a>
+          </div>
+        )}
+      </div>
+      <div className="footer">
+        <button
+          type="button"
+          className="footer-action"
+          onClick={() => void doExit()}
+          disabled={!state.activePersonaId}
+        >
+          Back to yourself
+        </button>
+        <button type="button" className="footer-action" onClick={() => void copyPreviewLink()}>
+          {copied ? 'Link copied ✓' : 'Copy preview link'}
+        </button>
+        <button
+          type="button"
+          className="env-badge"
+          title={`environment: ${state.env}`}
+          onClick={() => setPanel('env')}
+        >
+          <IconEnv />
+          {badge}
+        </button>
+      </div>
+    </div>
+  )
+
+  const envPanel = (
+    <div className="panel info" role="dialog" aria-label="alias — environment">
+      <div className="panel-head">
+        <span className="panel-title">Environment</span>
+        <span className="panel-sub">alias</span>
+      </div>
+      <div className="info-rows">
+        <div className="info-row">
+          <span className="info-label">Env</span>
+          <span className="info-value">{badge}</span>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Deployment</span>
+          <span className="info-value">{window.location.host}</span>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Persona</span>
+          <span className="info-value">{identityLine}</span>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Audit</span>
+          <span className="info-value">every switch is logged</span>
+        </div>
+      </div>
+      <div className="footer">
+        <button type="button" className="footer-action" onClick={() => void copyReport()}>
+          {reportCopied ? 'Report copied ✓' : 'Copy report'}
+        </button>
+        <span className="footer-hint">Paste into a bug report</span>
+      </div>
+    </div>
+  )
+
+  const settingsPanel = (
+    <div className="panel info" role="dialog" aria-label="alias — settings">
+      <div className="panel-head">
+        <span className="panel-title">Alias</span>
+        <span className="panel-sub">settings</span>
+      </div>
+      <div className="info-rows">
+        <div className="info-row">
+          <span className="info-label">Hotkey</span>
+          <span className="info-value">
+            <span className="info-kbd">{hotkeyLabel}</span>
+          </span>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Hide for this session</span>
+          <button type="button" className="info-btn" onClick={hideForSession}>
+            Hide
+          </button>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Docs</span>
+          <a className="info-link" href={DOCS_URL} target="_blank" rel="noreferrer">
+            alias.is/docs →
+          </a>
+        </div>
+      </div>
+    </div>
+  )
+
+  // The box is ONE persistent element that morphs between its three shapes:
+  // its width springs while the face content cross-fades on top.
+  const boxClass =
+    boxView === 'switching'
+      ? 'chip switching'
+      : boxView === 'toolbar'
+        ? 'toolbar'
+        : ['chip', active ? 'swapped' : 'you', error ? 'error' : ''].filter(Boolean).join(' ')
+
+  const boxFace =
+    boxView === 'switching' ? (
+      <span className="spinner" />
+    ) : boxView === 'toolbar' ? (
+      <>
+        <button type="button" className="tb-identity" onClick={openPicker} title="Switch persona">
+          {active ? <span className="dot" aria-hidden="true" /> : null}
+          <span className="tb-label">{identityLine}</span>
+        </button>
+        <span className="tb-actions">
+          <button
+            type="button"
+            className={`tb-btn${pickerOpen ? ' active' : ''}`}
+            onClick={() => (pickerOpen ? setPanel(null) : setPanel('picker'))}
+          >
+            <IconSwap />
+            Personas
           </button>
           <button
             type="button"
-            className="error-action"
-            aria-label="Dismiss"
-            onClick={() => setError(null)}
+            className={`tb-btn${panel === 'env' ? ' active' : ''}`}
+            title={`environment: ${state.env}`}
+            onClick={() => setPanel(panel === 'env' ? null : 'env')}
           >
-            ✕
+            <IconEnv />
+            {badge}
           </button>
-        </div>
-      ) : null}
-      <button
-        ref={chipRef}
-        type="button"
-        className={[
-          'chip',
-          active ? 'active' : '',
-          phase === 'switching' ? 'switching' : '',
-          error ? 'error' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        title="alias — ⌘⇧A"
-      >
-        {active ? <span className="clap-stripe" aria-hidden="true" /> : null}
-        <AliasMark />
-        <span className="chip-label">
-          {phase === 'switching' ? 'Switching…' : active ? active.label : 'You'}
+          <button
+            type="button"
+            className={`tb-btn${panel === 'settings' ? ' active' : ''}`}
+            onClick={() => setPanel(panel === 'settings' ? null : 'settings')}
+          >
+            <IconSliders />
+            Settings
+          </button>
+          <span className="tb-sep" aria-hidden="true" />
+          <button type="button" className="tb-btn tb-close" aria-label="Collapse" onClick={collapseAll}>
+            <IconX />
+          </button>
         </span>
-        {active ? <span className="chip-badge">{badge}</span> : null}
-      </button>
-    </div>
+      </>
+    ) : (
+      <>
+        <button
+          ref={chipRef}
+          type="button"
+          className="chip-main"
+          aria-haspopup="dialog"
+          aria-expanded={false}
+          onClick={() => setView('toolbar')}
+          title={`alias — ${hotkeyLabel}`}
+        >
+          {active ? (
+            <>
+              <span className="dot" aria-hidden="true" />
+              <span className="chip-label">{active.label}</span>
+            </>
+          ) : (
+            <AliasMark />
+          )}
+        </button>
+        {active ? (
+          <button
+            type="button"
+            className="chip-exit"
+            aria-label="Back to yourself"
+            title="Back to yourself"
+            onClick={() => void doExit()}
+          >
+            <IconExit />
+          </button>
+        ) : null}
+      </>
+    )
+
+  const faceClass = [
+    'box-face',
+    `face-${boxView}`,
+    boxView === 'chip' ? (active ? 'swapped' : 'you') : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const box = (
+    <motion.div
+      ref={boxRef}
+      className={boxClass}
+      style={{ width: boxWidth }}
+      {...(boxView === 'switching'
+        ? { role: 'status', 'aria-label': 'Switching…' }
+        : boxView === 'toolbar'
+          ? { role: 'toolbar', 'aria-label': 'alias' }
+          : {})}
+    >
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={boxView}
+          className={faceClass}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          // The outgoing face overlaps the incoming one while it fades; drop
+          // it out of hit-testing so it cannot swallow a fast click.
+          exit={{ opacity: 0, pointerEvents: 'none' }}
+          transition={FACE_FADE}
+        >
+          {boxFace}
+        </motion.div>
+      </AnimatePresence>
+    </motion.div>
+  )
+
+  const ui = (
+    <MotionConfig reducedMotion="user">
+      <div className={`root corner-${corner}`} data-alias-overlay="">
+        {panel === 'picker' ? pickerPanel : panel === 'env' ? envPanel : panel === 'settings' ? settingsPanel : null}
+        {panel === null && error && phase !== 'switching' ? (
+          <div className="error-toast" role="alert">
+            <span className="error-message">{error}</span>
+            <button type="button" className="error-action" onClick={retry}>
+              Retry
+            </button>
+            <button
+              type="button"
+              className="error-action"
+              aria-label="Dismiss"
+              onClick={() => setError(null)}
+            >
+              ✕
+            </button>
+          </div>
+        ) : null}
+        {box}
+      </div>
+    </MotionConfig>
   )
 
   return <div ref={hostRef} data-alias-host="">{createPortal(ui, container)}</div>

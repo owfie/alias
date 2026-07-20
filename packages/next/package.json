@@ -27,7 +27,8 @@
   },
   "dependencies": {
     "@alias-is/core": "workspace:*",
-    "jose": "^6.2.3"
+    "jose": "^6.2.3",
+    "motion": "^12.23.0"
   },
   "peerDependencies": {
     "next": ">=15.0.0",

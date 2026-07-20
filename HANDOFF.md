@@ -6,6 +6,76 @@ tree): de-filmed copy, functional two-step picker + `states:` schema axis,
 failed-switch error surface, eager hotkey bridge. The Figma round now owes
 only visuals/motion on top of working behavior._
 
+## Shipped 2026-07-20 (working tree, not yet committed)
+
+- **Chip↔toolbar morph, via `motion` (motion/react), new dep of
+  `@alias-is/next`.** The box animates its real **width** with a spring
+  (380/32); faces cross-fade on top. §6's container morph is now done.
+  - **Do not reach for motion's `layout` prop here.** It was tried first and
+    is wrong for this box: `layout` scale-projects, so (a) motion writes a
+    percentage border-radius correction resolved against the wrong box and
+    the 12px radius visibly flattens to ~1.5px mid-collapse, and (b) both
+    faces get double inverse-scale transforms and visibly squeeze into each
+    other. Every shape is 44px tall — width is the only axis that moves, so
+    animating it for real keeps the 1px border and the radius exact.
+  - Faces are `position: absolute; width: max-content`, so they contribute
+    no layout width and never contend during a cross-fade. The box's width
+    comes from measuring the active face (`.face-<view>`) in a layout effect
+    + ResizeObserver; first measure is instant (no flash on load), later ones
+    spring. Exiting face gets `pointerEvents: 'none'` so it can't eat clicks.
+  - **Face internals are styled at TOP LEVEL, never nested under
+    `.chip` / `.toolbar`** — the box wears the incoming shape's class while
+    the outgoing face is still fading, so nested rules restyle it mid-fade.
+  - Chip hover is now a 30px pill on `.chip-main` (matching `.tb-identity`),
+    not a full-height flood fill; exit gap tightened to a 2px face gap.
+  - Placeholder chip mark: the film-era **clapperboard is gone**, replaced by
+    a neutral rounded square (`AliasMark`). Deliberately not a logo — the
+    real mark is owed to the Figma round.
+  - **Exit stays on the RHS, no reserved slot** (design call 2026-07-20,
+    ahead of left/right alignment support); the box grows from the opposite
+    edge (leftward in a right-anchored corner).
+    - KNOWN, ACCEPTED TRADE-OFF: with no reserved slot the reveal shifts the
+      label by 32px, so on a SHORT label the chip's resting centre ends up
+      over the exit once it reveals. Measured: `Pro` (65px) and `Crew` (76px)
+      land on the exit / the gap; `Owner` (85px) and wider stay on
+      `.chip-main`. The break-even is a resting chip of ~76px. A stray
+      centre-click can therefore exit the persona rather than open the
+      toolbar. Options if it bites: reserve the slot, flip the exit to the
+      leading edge (`order: -1` on right corners — this is what an earlier
+      revision did), or ignore exit clicks for ~200ms after the reveal.
+    - This is why the e2e helpers now click **`.chip-main`**, not the `.chip`
+      container: the container's centre is genuinely ambiguous. Clicking the
+      container is what broke `polynomial-flows` "the board moves"
+      deterministically (it silently exited the persona mid-test).
+  - Verified: 23-check motion drive on the lab (radius pinned at 12px every
+    frame, zero scale transforms, monotonic width, no squeezed faces), 67
+    unit, workspace typecheck, 9/9 e2e on fresh :3311, prod-gate PASS.
+
+## Shipped 2026-07-19 (working tree, not yet committed)
+
+- **Overlay visual pass** (from the morph-mockup review round;
+  claude.ai/code/artifact/ba47263b-350b-494b-99ef-aa3dd7ce9b27): two surfaces,
+  two verbs. The chip/toolbar is ONE anchored box (44px tall, radius 12):
+  squircle mark chip → click → toolbar (identity hero + labeled buttons:
+  Personas / env badge / Settings / ×). Panels (picker, environment, settings)
+  are a SECOND surface entering 10px above the toolbar — the toolbar never
+  leaves and the open button stays lit; that is the visible way back.
+  - Swapped signal is now the **live dot** (4px core + halo, `--alias-live`),
+    replacing the clap-stripe on chip and rows. Switching collapses to a
+    **spinner squircle** — dot means live, spinner means in flight.
+  - Chip hover widens to reveal exit (Back to yourself); the picker footer
+    keeps its exit + Copy preview link; footer env badge opens the
+    Environment panel (env / deployment / persona / audit + Copy report).
+  - Minimal Settings panel: hotkey readout, **Hide for this session**
+    (sessionStorage `alias:hidden`), docs link.
+  - Esc ladder: panel → toolbar → chip. Hotkey opens the picker directly.
+  - e2e: helpers now `openPicker()` (chip → toolbar → Personas); picker
+    locator is `.panel.picker`. All 9 specs green on a fresh :3311 server;
+    prod-gate PASS. NOTE: a running playground dev server serves the OLD
+    dist until restarted (lab :3220 compiles from source and hot-reloads).
+  - §6 container morphs (chip↔toolbar size animation) remain design-owed;
+    panels have their entrance animation, the two spring tokens unchanged.
+
 ## Shipped 2026-07-18 (working tree, not yet committed)
 
 - **`states:` axis** — `PersonaState { id, label, scenario }` on

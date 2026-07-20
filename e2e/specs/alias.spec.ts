@@ -10,7 +10,13 @@ const DEV_EMAIL = 'dev@polynomial.local'
 const DEV_PASSWORD = 'polynomial-dev'
 
 const chip = (page: Page) => page.locator('[data-alias-host] .chip')
-const panel = (page: Page) => page.locator('[data-alias-host] .panel')
+// The chip is a container holding two controls: .chip-main (open the toolbar)
+// and the hover-revealed .chip-exit (back to yourself). Click the precise one
+// — the container's centre is ambiguous, and once hover reveals the exit it
+// can sit under the centre of a short chip.
+const chipMain = (page: Page) => page.locator('[data-alias-host] .chip-main')
+const toolbar = (page: Page) => page.locator('[data-alias-host] .toolbar')
+const panel = (page: Page) => page.locator('[data-alias-host] .panel.picker')
 
 async function login(page: Page) {
   await page.goto('/login')
@@ -20,9 +26,16 @@ async function login(page: Page) {
   await page.waitForURL('**/board')
 }
 
-async function switchTo(page: Page, personaLabel: string | RegExp) {
-  await chip(page).click()
+/** chip → toolbar → Personas; the picker panel enters above the toolbar. */
+async function openPicker(page: Page) {
+  if (await panel(page).isVisible()) return
+  if (await chip(page).isVisible()) await chipMain(page).click()
+  await toolbar(page).getByRole('button', { name: 'Personas' }).click()
   await expect(panel(page)).toBeVisible()
+}
+
+async function switchTo(page: Page, personaLabel: string | RegExp) {
+  await openPicker(page)
   const nav = page.waitForNavigation({ waitUntil: 'load' })
   await panel(page).getByRole('option', { name: personaLabel }).click()
   await nav
@@ -70,15 +83,15 @@ test('the full alias journey: switch, RLS proof, permission diff, exit, call she
   await expect(page.getByTestId('danger-strike')).toHaveCount(0)
 
   // 5 (mint while swapped). Copy preview link for the current scene.
-  await chip(page).click()
+  await openPicker(page)
   const callsheetResponse = page.waitForResponse('**/api/__alias__/callsheet')
   await panel(page).getByRole('button', { name: 'Copy preview link' }).click()
   const { url: callSheetUrl } = (await (await callsheetResponse).json()) as { url: string }
   expect(callSheetUrl).toContain('/api/__alias__/enter?token=')
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape') // closes the picker; the toolbar stays
 
   // 4. Exit to self: the original session restored exactly.
-  await chip(page).click()
+  await openPicker(page)
   const exitNav = page.waitForNavigation({ waitUntil: 'load' })
   await panel(page).getByRole('button', { name: 'Back to yourself' }).click()
   await exitNav
@@ -106,7 +119,7 @@ test('the empty state is reachable in one click', async ({ page }) => {
   await expect(page.getByTestId('projects-empty')).toContainText('The first project starts here')
 
   // Leave the world as we found it.
-  await chip(page).click()
+  await openPicker(page)
   const exitNav = page.waitForNavigation({ waitUntil: 'load' })
   await panel(page).getByRole('button', { name: 'Back to yourself' }).click()
   await exitNav

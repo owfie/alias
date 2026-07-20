@@ -1,22 +1,26 @@
-// alias overlay — the Cast. Compiled to a plain CSS string at build time and
-// injected into the overlay's Shadow Root; nothing here can leak out, nothing
-// from the host can leak in. Host theming happens only via custom properties
-// set on the host element: --alias-ink, --alias-bg, --alias-stripe, …
+// alias overlay. Compiled to a plain CSS string at build time and injected
+// into the overlay's Shadow Root; nothing here can leak out, nothing from the
+// host can leak in. Host theming happens only via custom properties set on
+// the host element: --alias-ink, --alias-bg, --alias-live, …
+//
+// Architecture (post-1b visual pass): TWO surfaces with two verbs. The
+// chip/toolbar is one anchored box that changes shape; panels (picker, env,
+// settings) are a second surface entering 10px above it and never replace it —
+// the toolbar itself is the visible way back.
 
-$radius: 10px;
-$chip-radius: 999px;
-
-@mixin clap-stripe($size: 5px) {
-  background-image: repeating-linear-gradient(
-    -55deg,
-    var(--stripe) 0 $size,
-    transparent $size $size * 2
-  );
-}
+$radius: 12px;
+$panel-radius: 16px;
+$surface-h: 44px;
 
 @mixin focus-ring {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+@mixin surface {
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 32%);
 }
 
 :host {
@@ -32,14 +36,19 @@ $chip-radius: 999px;
 }
 
 .root {
-  // Monochrome palette; every color themeable from the host.
-  --ink: var(--alias-ink, #f4f3ef);
-  --bg: var(--alias-bg, #131312);
-  --bg-raised: var(--alias-bg-raised, #1b1b1a);
+  // Near-black surface palette; every color themeable from the host.
+  --ink: var(--alias-ink, #f2f1ee);
+  --bg: var(--alias-bg, #191918);
+  --bg-raised: var(--alias-bg-raised, #242423);
+  --ctrl: var(--alias-ctrl, #262625);
+  --ctrl-line: var(--alias-ctrl-line, #3a3a37);
   --muted: var(--alias-muted, #8f8e88);
-  --line: var(--alias-line, #2e2d2b);
-  --stripe: var(--alias-stripe, #f4f3ef);
+  --line: var(--alias-line, #2e2e2c);
+  --edge: var(--alias-edge, rgb(255 255 255 / 7%));
   --warn: var(--alias-warn, #e0a458);
+  // The live dot — "a switched session is running". Red by default.
+  --live: var(--alias-live, #ef5b56);
+  --live-halo: var(--alias-live-halo, rgb(239 91 86 / 22%));
 
   // §6 motion tokens — the ONLY two springs, mirrored as the two Smart
   // Animate settings in Figma. Spring {stiffness, damping}: soft 380/32,
@@ -60,87 +69,162 @@ $chip-radius: 999px;
   &.corner-top-left { left: 16px; top: 16px; }
 }
 
-// ── Launcher chip ────────────────────────────────────────────────────────────
+// ── The box + its faces ──────────────────────────────────────────────────────
+// ONE persistent 44px surface whose WIDTH motion animates for real (no scale
+// projection, so the 1px border and the 12px radius stay exact at every
+// frame). Faces are absolutely positioned — they contribute no layout width,
+// so the two of them never contend during a cross-fade; the box's width comes
+// from measuring the active face instead.
+//
+// Everything a face contains is styled at TOP LEVEL, never nested under
+// .chip / .toolbar: the box wears the incoming shape's class while the
+// outgoing face is still fading, and nested rules would restyle it mid-fade.
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 13px 7px 11px;
-  border: 1px solid var(--line);
-  border-radius: $chip-radius;
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 550;
-  letter-spacing: 0.01em;
-  cursor: pointer;
+.chip,
+.toolbar {
+  @include surface;
   position: relative;
+  height: $surface-h;
+  min-width: $surface-h;
+  border-radius: $radius;
+  color: var(--ink);
   overflow: hidden;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
-
-  &:hover { background: var(--bg-raised); }
-  &:focus-visible { @include focus-ring; }
-
-  .mark {
-    width: 14px;
-    height: 14px;
-    flex: none;
-  }
-
-  .chip-label {
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .chip-badge {
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--bg);
-    background: var(--ink);
-    border-radius: 4px;
-    padding: 2px 5px;
-  }
-
-  // The "you are impersonating" signal — impossible to forget you're swapped.
-  &.active {
-    padding-left: 21px;
-    border-color: var(--ink);
-
-    .clap-stripe {
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 12px;
-      @include clap-stripe;
-      border-right: 1px solid var(--line);
-    }
-  }
-
-  &.switching {
-    .clap-stripe { display: none; }
-    @include clap-stripe(7px);
-    background-size: 200% 100%;
-    animation: alias-switching 0.9s linear infinite;
-    color: var(--ink);
-  }
-
-  // Post-failure chip (S-CHIP-05): one shake, then a persistent warn tint
-  // until the error is acknowledged or retried.
-  &.error {
-    border-color: var(--warn);
-    animation: alias-shake 240ms ease-in-out;
-
-    .chip-label { color: var(--warn); }
-  }
 }
 
-@keyframes alias-switching {
-  from { background-position: 0 0; }
-  to { background-position: 28px 0; }
+.box-face {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: max-content;
+  display: flex;
+  align-items: center;
+
+  // Anchored to the corner's PINNED edge, so face content never slides during
+  // the morph — the box reveals or clips it instead.
+  .corner-bottom-right &, .corner-top-right & { right: 0; }
+  .corner-bottom-left &, .corner-top-left & { left: 0; }
+}
+
+.face-chip { padding: 0 6px; gap: 2px; }
+.face-toolbar { gap: 6px; padding: 0 8px 0 14px; }
+.face-switching {
+  width: $surface-h - 2px; // borders live on the box
+  justify-content: center;
+}
+
+// The live dot: 4px hot core inside a soft halo.
+.dot {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px var(--live-halo);
+}
+
+// ── Chip face internals ──────────────────────────────────────────────────────
+
+// Same hover treatment as .tb-identity: a 30px pill hugging the content, not
+// a full-height flood fill.
+.chip-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-raised); }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
+}
+
+// Default (you are yourself): the mark alone, dead-center in a 44px square.
+.face-chip.you .chip-main {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+.mark {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.chip-label {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Exit sits outside the box's clip until hover; revealing it just widens the
+// face, and the box's width spring does the rest — "Back to yourself"
+// without opening anything.
+.chip-exit {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity var(--alias-motion-fast);
+
+  &:hover { color: var(--ink); background: var(--bg-raised); }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
+}
+
+// The exit always trails the label (right-hand side), and the box grows from
+// the opposite edge — leftward in a right-anchored corner. No reserved slot:
+// at rest the exit is zero-width, so revealing it widens the chip and shifts
+// the label by its 32px. NOTE that shift means a pointer resting on a short
+// chip's centre can end up over the exit once it reveals; `.chip-main` is the
+// precise target for "open the toolbar" (the e2e helpers click it directly
+// rather than the ambiguous container centre).
+.chip:hover .chip-exit,
+.chip:focus-within .chip-exit {
+  max-width: 30px;
+  opacity: 1;
+}
+
+// Post-failure chip (S-CHIP-05): one shake, then a persistent warn tint until
+// the error is acknowledged or retried. The shake rides the FACE — the box's
+// own transform stays free for the morph.
+.chip.error {
+  border-color: var(--warn);
+
+  .box-face { animation: alias-shake 240ms ease-in-out; }
+  .chip-label { color: var(--warn); }
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  animation: alias-spin 0.7s linear infinite;
+}
+
+@keyframes alias-spin {
+  to { transform: rotate(360deg); }
 }
 
 @keyframes alias-shake {
@@ -149,19 +233,94 @@ $chip-radius: 999px;
   33%, 66% { transform: translateX(4px); }
 }
 
-// ── Panel (command-palette) ──────────────────────────────────────────────────
+// ── Toolbar face internals ───────────────────────────────────────────────────
+
+.tb-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-raised); }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
+}
+
+.tb-label {
+  font-size: 13px;
+  font-weight: 570;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.tb-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+
+  svg { flex: none; }
+
+  &:hover { color: var(--ink); background: var(--bg-raised); }
+  &:focus-visible { @include focus-ring; outline-offset: -2px; }
+
+  // Lit while its panel is open — the visible way back.
+  &.active { color: var(--ink); background: var(--ctrl); }
+}
+
+.tb-close { width: 30px; padding: 0; justify-content: center; }
+
+.tb-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 4px;
+}
+
+// ── Panels (second surface, above the toolbar) ───────────────────────────────
 
 .panel {
+  @include surface;
   position: absolute;
-  width: 360px;
+  width: 384px;
   max-height: 440px;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: $radius;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  border-radius: $panel-radius;
   overflow: hidden;
+  animation: alias-panel-in var(--alias-motion-fast);
+  transform-origin: 100% 100%;
 
   .corner-bottom-right &, .corner-bottom-left & { bottom: calc(100% + 10px); }
   .corner-top-right &, .corner-top-left & { top: calc(100% + 10px); }
@@ -169,12 +328,35 @@ $chip-radius: 999px;
   .corner-bottom-left &, .corner-top-left & { left: 0; }
 }
 
+.corner-top-right .panel, .corner-top-left .panel { transform-origin: 100% 0%; }
+
+@keyframes alias-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+@keyframes alias-panel-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+}
+
+.corner-top-right .panel,
+.corner-top-left .panel,
+.corner-top-right .error-toast,
+.corner-top-left .error-toast {
+  animation-name: alias-panel-in-top;
+}
+
 .search-bar {
   flex: none;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 0 0 14px;
+  padding: 0 0 0 16px;
   border-bottom: 1px solid var(--line);
 
   &:focus-within { background: var(--bg-raised); }
@@ -188,21 +370,22 @@ $chip-radius: 999px;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 570;
   color: var(--bg);
   background: var(--ink);
-  border-radius: 5px;
-  padding: 2px 7px;
+  border-radius: 6px;
+  padding: 3px 8px;
 }
 
 .search {
   flex: 1;
   min-width: 0;
-  padding: 11px 14px 11px 0;
+  padding: 12px 16px 12px 0;
   border: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
+  font-size: 14px;
 
   &::placeholder { color: var(--muted); }
   &:focus { outline: none; }
@@ -213,7 +396,7 @@ $chip-radius: 999px;
   flex: none;
   display: block;
   width: 100%;
-  padding: 7px 14px;
+  padding: 7px 16px;
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
@@ -229,14 +412,14 @@ $chip-radius: 999px;
 
 .list {
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px;
   flex: 1;
 }
 
 .group-label {
-  padding: 8px 10px 4px;
+  padding: 10px 10px 4px;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.09em;
   color: var(--muted);
@@ -248,9 +431,9 @@ $chip-radius: 999px;
   align-items: flex-start;
   gap: 2px;
   width: 100%;
-  padding: 8px 10px 8px 14px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -269,7 +452,8 @@ $chip-radius: 999px;
   }
 
   .row-label {
-    font-weight: 550;
+    font-size: 13.5px;
+    font-weight: 520;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -291,26 +475,34 @@ $chip-radius: 999px;
   .states-count {
     flex: none;
     margin-left: auto;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
     color: var(--muted);
+    border-radius: 6px;
+    padding: 3px 6px;
 
-    &:hover { color: var(--ink); text-decoration: underline; }
+    &:hover { color: var(--ink); background: var(--ctrl); }
   }
 
-  // Active persona carries the clap-stripe edge.
+  // The current persona/state carries the live dot.
+  &.current { padding-left: 24px; }
+
   &.current::before {
     content: '';
     position: absolute;
-    inset: 4px auto 4px 2px;
-    width: 6px;
-    border-radius: 2px;
-    @include clap-stripe(3px);
+    left: 11px;
+    top: 50%;
+    margin-top: -2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--live);
+    box-shadow: 0 0 0 3px var(--live-halo);
   }
 }
 
 .empty {
-  padding: 18px 14px;
+  padding: 18px 16px;
   color: var(--muted);
 
   .empty-link {
@@ -321,8 +513,8 @@ $chip-radius: 999px;
 }
 
 // ── Error surface (S-ERR pattern) ────────────────────────────────────────────
-// One pattern, two anchors: a banner under the input while the panel is open,
-// a chip-anchored toast when it is closed (a switch fires AFTER close).
+// One pattern, two anchors: a banner under the input while the picker is
+// open, a toast above the chip when it is closed (a switch fires AFTER close).
 
 %error-surface {
   display: flex;
@@ -341,8 +533,8 @@ $chip-radius: 999px;
 
   .error-action {
     flex: none;
-    border: 1px solid var(--line);
-    border-radius: 5px;
+    border: 1px solid var(--ctrl-line);
+    border-radius: 6px;
     background: transparent;
     color: var(--ink);
     font: inherit;
@@ -365,16 +557,19 @@ $chip-radius: 999px;
   @extend %error-surface;
   position: absolute;
   width: 300px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-left: 3px solid var(--warn);
-  border-radius: $radius;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  border-radius: $panel-radius;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 32%);
+  animation: alias-panel-in var(--alias-motion-fast);
 
   .corner-bottom-right &, .corner-bottom-left & { bottom: calc(100% + 10px); }
   .corner-top-right &, .corner-top-left & { top: calc(100% + 10px); }
   .corner-bottom-right &, .corner-top-right & { right: 0; }
   .corner-bottom-left &, .corner-top-left & { left: 0; }
 }
+
+// ── Panel footer (picker) ────────────────────────────────────────────────────
 
 .footer {
   flex: none;
@@ -386,8 +581,8 @@ $chip-radius: 999px;
   background: var(--bg-raised);
 
   .footer-action {
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    border: 1px solid var(--ctrl-line);
+    border-radius: 8px;
     background: transparent;
     color: var(--ink);
     font: inherit;
@@ -395,30 +590,130 @@ $chip-radius: 999px;
     padding: 4px 9px;
     cursor: pointer;
 
-    &:hover:not(:disabled) { border-color: var(--ink); }
+    &:hover:not(:disabled) { border-color: var(--muted); }
     &:disabled { color: var(--muted); cursor: default; }
     &:focus-visible { @include focus-ring; }
   }
 
   .env-badge {
     margin-left: auto;
-    font-size: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 2px 5px;
+    border-radius: 7px;
+    padding: 3px 8px;
+    background: transparent;
     color: var(--muted);
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover { color: var(--ink); border-color: var(--ctrl-line); }
+    &:focus-visible { @include focus-ring; }
   }
 
-  .audit-hint {
-    font-size: 10px;
+  .footer-hint {
+    font-size: 11px;
     color: var(--muted);
   }
 }
 
+// ── Info panels: Environment + Settings ──────────────────────────────────────
+
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+
+  .panel-title {
+    font-size: 15px;
+    font-weight: 620;
+  }
+
+  .panel-sub {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+}
+
+.info-rows {
+  flex: 1;
+  padding: 6px 18px;
+  overflow-y: auto;
+}
+
+.info-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child { border-bottom: 0; }
+
+  .info-label {
+    flex: none;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .info-value {
+    font-size: 13px;
+    text-align: right;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .info-kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: var(--ctrl);
+    border: 1px solid var(--ctrl-line);
+    border-radius: 5px;
+    padding: 2px 6px;
+  }
+
+  .info-btn {
+    flex: none;
+    border: 1px solid var(--ctrl-line);
+    border-radius: 8px;
+    background: var(--ctrl);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    padding: 5px 12px;
+    cursor: pointer;
+
+    &:hover { border-color: var(--muted); }
+    &:focus-visible { @include focus-ring; }
+  }
+
+  .info-link {
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:focus-visible { @include focus-ring; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .chip.switching { animation: none; }
-  .chip.error { animation: none; }
+  .panel, .error-toast { animation: none; }
+  .chip.error .box-face { animation: none; }
+  .chip .chip-exit { transition: none; }
+  .spinner { animation-duration: 1.4s; }
 }

@@ -40,7 +40,9 @@ test('warmup: compile every route', async ({ page }) => {
   await page.goto('/onboarding') // no wizard row for the dev workspace → compiles, then bounces
   await page.waitForURL('**/board', { timeout: 120_000 })
 
-  // Overlay state endpoint + chunks.
-  await page.locator('[data-alias-host] .chip').click()
-  await expect(page.locator('[data-alias-host] .panel')).toBeVisible({ timeout: 60_000 })
+  // Overlay state endpoint + chunks: chip → toolbar → Personas → picker.
+  await page.locator('[data-alias-host] .chip-main').click()
+  await expect(page.locator('[data-alias-host] .toolbar')).toBeVisible({ timeout: 60_000 })
+  await page.locator('[data-alias-host] .toolbar').getByRole('button', { name: 'Personas' }).click()
+  await expect(page.locator('[data-alias-host] .panel.picker')).toBeVisible({ timeout: 60_000 })
 })
