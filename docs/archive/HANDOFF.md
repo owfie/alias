@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # HANDOFF — session notes for whoever picks this up next
 
 _Last updated: 2026-07-18. Polish & Depth sprint: Phases 0, 1a, 2 shipped.
@@ -54,7 +56,7 @@ only visuals/motion on top of working behavior._
 ## Shipped 2026-07-19 (working tree, not yet committed)
 
 - **Overlay visual pass** (from the morph-mockup review round;
-  claude.ai/code/artifact/ba47263b-350b-494b-99ef-aa3dd7ce9b27): two surfaces,
+  internal design review): two surfaces,
   two verbs. The chip/toolbar is ONE anchored box (44px tall, radius 12):
   squircle mark chip → click → toolbar (identity hero + labeled buttons:
   Personas / env badge / Settings / ×). Panels (picker, environment, settings)
@@ -154,7 +156,7 @@ only visuals/motion on top of working behavior._
    - **Session awareness** (S-PANEL-14/15, U21/U22): detection `match`
      predicate + backprop snippet generation — post-design eng, untouched.
    - **Figma**: reference node
-     `figma.com/design/ZnxYOe6dgCGmh7uKiF0jCE/Alias?node-id=1-11` (Agentation
+     `internal design file` (Agentation
      screenshot). The official Figma MCP (`https://mcp.figma.com/mcp`, user
      scope) is registered in Claude Code, but the **Starter plan caps MCP at
      6 tool calls/month — exhausted 2026-07-12** (write tools blocked too).

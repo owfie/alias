@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # UX brief — the overlay, the platform, and the canvas map
 
 _For the Figma exploration round (Phase 1b and beyond). Written 2026-07-12

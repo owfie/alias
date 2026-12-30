@@ -3,13 +3,17 @@
   "private": true,
   "packageManager": "pnpm@10.15.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "pnpm --filter \"@alias-is/*\" build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter \"@alias-is/*\" test",
     "dev": "pnpm build && pnpm --filter playground stack:ensure && pnpm --filter playground dev",
+    "dev:demo": "pnpm --filter 'vanilla^...' build && pnpm --filter vanilla dev",
+    "dev:site": "node scripts/site.mjs",
+    "test:examples": "pnpm --filter alias-e2e exec playwright test --config=examples.config.ts",
+    "check:pack": "node scripts/check-pack.mjs",
     "dev:lab": "pnpm build && pnpm --filter overlay-lab dev",
     "playground:reset": "pnpm --filter playground db:reset",
     "e2e": "pnpm --filter alias-e2e test",

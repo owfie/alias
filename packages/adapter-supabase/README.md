@@ -1,41 +1,54 @@
 # @alias-is/adapter-supabase
 
-The Supabase adapter for [alias](https://github.com/owfie/alias). It performs
-a real server-side password grant through `@supabase/ssr`'s own cookie writer,
-so cookie names, chunking, and encoding always match whatever version your app
-runs — your middleware, RSCs, and **row-level security** see a genuine
-session, and the rows coming back from Postgres change with the persona.
+Give [Alias](https://github.com/owfie/alias) test users real Supabase sessions.
+Your middleware, server-rendered pages and row-level security policies see
+the signed-in fixture user.
 
-```bash
-pnpm add @alias-is/next @alias-is/adapter-supabase
-```
+Use an isolated Supabase project with email and password sign-in enabled.
+Keep Alias behind access controls or on localhost. Anyone who can use the
+handler can sign in as a configured persona.
+
+Use the [v0.1.0 installation instructions](https://github.com/owfie/alias#use-alias-in-your-app) to install the release packages together.
+
+## Configure the server
 
 ```ts
+import { createAliasHandler } from '@alias-is/core'
 import { supabaseAdapter } from '@alias-is/adapter-supabase'
 
-supabaseAdapter({
-  url: process.env.NEXT_PUBLIC_SUPABASE_URL,          // defaults to these envs
-  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY, // SERVER-ONLY
-  personaEmailDomain: 'personas.local',               // reserved fixture domain
-  ensureMembership: async ({ admin, persona, userId }) => {
-    // optional app hook: upsert org/membership rows; return { orgId }
-  },
+export const { GET, POST } = createAliasHandler({
+  adapter: supabaseAdapter(),
+  personas: [{
+    id: 'owner',
+    label: 'Owner',
+    identity: { email: 'owner@personas.local', orgRole: 'owner' },
+  }],
 })
 ```
 
-What it does per switch:
+Mount the [Fetch handler](https://github.com/owfie/alias/tree/main/packages/core)
+or use the [Next.js integration](https://github.com/owfie/alias/tree/main/packages/next).
+In addition to the Alias environment variables, supply these on the server.
 
-- `ensureIdentity` — creates or reconciles a **fixture** GoTrue user via the
-  admin API (rotating per-run password, `app_metadata.alias = true`). It
-  refuses emails outside the reserved persona domain, so it can never mint a
-  session for an identity that could belong to a real end user.
-- `mintSession` — `signInWithPassword` through `@supabase/ssr`, returning the
-  exact cookies your app's middleware expects.
-- `captureSession`/`clearSession` — preserve and restore *your* session across
-  switches (exit always returns to you, never a previous persona).
+| Environment variable | Adapter option |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | `url` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `anonKey` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `serviceRoleKey` |
 
-The service-role key stays server-side; the alias CI greps every built client
-asset to prove it. Peer deps: `@supabase/ssr >=0.5`, `@supabase/supabase-js
->=2.45`. Security model: the
-[root README](https://github.com/owfie/alias#readme).
+**Keep the service role key server-only.** Never point this adapter at a
+production project. Reserve `@personas.local` exclusively for fixtures.
+If you set `personaEmailDomain`, reserve that domain too. The adapter finds
+users by email, creates missing accounts and rotates the fixture password
+on each switch. It refuses existing users unless their server-controlled
+`app_metadata.alias` is `true`. It signs in through `@supabase/ssr` using the default
+Supabase session cookie convention.
+
+## Match your app's permissions
+
+`orgRole` sets a field in app metadata. If your policies read an organization
+membership table, supply `ensureMembership({ admin, persona, userId, email })`
+to `supabaseAdapter`. Upsert the fixture membership and return `{ orgId }`
+for the scenario seed. See the
+[playground config](https://github.com/owfie/alias/blob/main/examples/playground/src/alias.config.ts)
+and [seed functions](https://github.com/owfie/alias/blob/main/examples/playground/src/lib/seeds.ts).

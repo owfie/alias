@@ -11,7 +11,7 @@ pnpm dev:lab   # from the repo root
 The control strip (bottom-left, host chrome, outside the shadow root) drives
 everything the overlay can be in:
 
-- **cast** — 3 / 12-grouped / 12-flat / 40 personas / contractually-oversized
+- **cast** — small / grouped / flat / 40 personas / contractually-oversized
   labels. The overlay gets all data from `GET /api/__alias__/state`, so the
   toggles are cookies the route handler reads to pick which pre-built handler
   serves the request (`src/app/api/%5F_alias__/[...op]/route.ts`).
@@ -20,7 +20,7 @@ everything the overlay can be in:
   overlay surfaces this as a chip-anchored toast (panel closed) or an inline
   banner under the search input (panel open), each with Retry/dismiss, plus a
   warn-tinted chip until acknowledged.
-- **env** — local vs Backlot badge. The handler resolves env per request from
+- **env** — local vs staging badge. The handler resolves env per request from
   `process.env`, so the lab overrides `ALIAS_ENV` around the delegated call.
   Lab-only hack; never copy it.
 - **pages** — light, dark, and a hostile host (`* { !important }` resets,

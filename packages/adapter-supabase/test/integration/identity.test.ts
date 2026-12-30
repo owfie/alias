@@ -26,6 +26,9 @@ beforeAll(async () => {
   } catch {
     stackUp = false
   }
+  if (!stackUp && process.env.REQUIRE_SUPABASE === 'true') {
+    throw new Error('Supabase integration tests require a running local stack')
+  }
   if (!stackUp) console.warn('[adapter-it] local stack not reachable — skipping')
 })
 
@@ -61,6 +64,22 @@ describe('ensureIdentity against the local stack', () => {
     expect(data.user?.app_metadata.alias).toBe(true)
     expect(data.user?.app_metadata.role).toBe('member')
     expect(data.user?.email_confirmed_at).toBeTruthy()
+  })
+
+  it('leaves existing unmarked accounts alone, including in the fixture domain', async (t) => {
+    if (!stackUp) return t.skip()
+    const admin = createClient(URL_LOCAL, SERVICE, { auth: { persistSession: false } })
+    const email = `unmarked-${crypto.randomUUID()}@personas.local`
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true })
+    if (error) throw error
+    try {
+      await expect(makeAdapter().ensureIdentity({ ...persona, identity: { email } }, ctx()))
+        .rejects.toMatchObject({ reason: 'not-fixture' })
+      const after = await admin.auth.admin.getUserById(data.user.id)
+      expect(after.data.user?.app_metadata.alias).toBeUndefined()
+    } finally {
+      await admin.auth.admin.deleteUser(data.user.id)
+    }
   })
 
   it('refuses personas outside the reserved email domain', async (t) => {

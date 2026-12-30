@@ -12,7 +12,7 @@ execSync('supabase db reset', { cwd: root, stdio: 'inherit' })
 
 const kong = spawnSync('docker', ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' })
   .stdout.split('\n')
-  .find((name) => /^supabase_kong_/.test(name))
+  .find((name) => name === 'supabase_kong_playground')
 if (kong) {
   console.log(`[playground] restarting ${kong} (stale upstream DNS after reset)…`)
   execSync(`docker restart ${kong}`, { stdio: 'ignore' })

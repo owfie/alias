@@ -1,64 +1,40 @@
 # @alias-is/adapter-mock
 
-An in-memory [alias](https://github.com/owfie/alias) auth adapter. It runs the
-full persona-switching pipeline — switcher overlay, route handler, intent
-tokens, audit, exit-to-self — with **no auth provider and no database**. The
-"session" is one readable cookie, `alias-mock-session=<personaId>`.
+Try [Alias](https://github.com/owfie/alias) with a local fixture cookie.
+Switch between users without a database, auth provider or login screen.
 
-Use it to try alias in five minutes, to iterate on UI against the overlay, or
-to test pipeline integrations. It is also the proof that `@alias-is/core` is
-provider-neutral: nothing in the pipeline knows this adapter is fake.
-
-**It provides zero security.** Nothing verifies the cookie. The alias
-environment gates (default-off, hard production refusal) still sit above it,
-but don't ship this adapter in an app whose sessions matter — its job is to
-stand in for a provider, not to be one.
-
-## Install
-
-```bash
-pnpm add @alias-is/next @alias-is/adapter-mock
-```
-
-## Usage
+Use the [v0.1.0 installation instructions](https://github.com/owfie/alias#use-alias-in-your-app) to install the release packages together.
 
 ```ts
-// alias.config.ts
-import { defineAliasConfig, definePersona } from '@alias-is/next'
+import { createAliasHandler } from '@alias-is/core'
 import { mockAdapter } from '@alias-is/adapter-mock'
 
-export default defineAliasConfig({
-  adapter: mockAdapter(),
+const adapter = mockAdapter()
+export const { GET, POST } = createAliasHandler({
+  adapter,
   personas: [
-    definePersona({
-      id: 'trial-day-13',
-      label: 'Trial user · day 13 · no card',
-      identity: { email: 'trial-day-13@personas.local', orgRole: 'member' },
-    }),
+    { id: 'owner', label: 'Owner', identity: { email: 'owner@personas.local' } },
+    { id: 'guest', label: 'Guest', identity: { email: 'guest@personas.local' } },
   ],
 })
 ```
 
-Mount the handler and provider as usual (see the
-[root README](https://github.com/owfie/alias#install-three-files-two-packages)),
-set `ALIAS_ENABLED=true`, `NEXT_PUBLIC_ALIAS_ENABLED=true`, and an
-`ALIAS_SECRET`, and switch away.
+Follow the [handler setup](https://github.com/owfie/alias/tree/main/packages/core)
+or run the [Node example](https://github.com/owfie/alias/tree/main/examples/vanilla).
 
-## Options
+When you switch to Owner, the adapter writes `alias-mock-session=owner`.
+Your app must read that cookie and select the matching fixture.
+**Anyone can edit this cookie.** Use it for local UI development and tests
+only. It provides no access control and leaves existing auth providers alone.
+
+## Test a slow or failing switch
 
 ```ts
-mockAdapter({
-  latencyMs: 800,          // delay ensureIdentity/mintSession — see in-flight UI states
-  failWith: 'boom',        // make mintSession throw — exercise error paths
-  actorEmail: 'me@dev',    // what the audit trail reports for a non-persona session
-  cookieName: 'my-cookie', // if the default collides
-})
+const slow = mockAdapter({ latencyMs: 400 })
+const failing = mockAdapter({ failWith: 'Provider unavailable' })
 ```
 
-The returned adapter also exposes `log.calls` (e.g.
-`['ensureIdentity:trial-day-13', 'mintSession:trial-day-13']`) for assertions
-in tests.
-
-When you're ready to switch against a real provider — genuine middleware,
-RSCs, and row-level security — swap in `@alias-is/adapter-supabase`. The
-config shape doesn't change.
+`latencyMs` adds a delay to each of `ensureIdentity` and `mintSession`.
+`failWith` makes `mintSession` throw. Each adapter records method calls in
+`adapter.log.calls` for test assertions. You can also set `cookieName` to avoid
+a collision or `actorEmail` to label the starting session in audit events.

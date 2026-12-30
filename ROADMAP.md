@@ -1,54 +1,18 @@
-# ROADMAP
+# Alias v0
 
-Four buckets. Feature ideas that surface mid-build get one line here instead
-of becoming scope. FRICTION.md feeds this file; this file feeds nothing
-automatically — items move by deliberate choice.
+Alias has one job. A developer or a browser test can reproduce a screen as a specific test user and return to the original session. A useful release should work locally with no account or hosted service.
 
-## Now (this sprint — polish & depth)
+## What ships
 
-- Overlay polish pass (1b): visual excellence via the
-  [overlay lab](docs/overlay-lab.md); design the missing error state
-  (FRICTION 2026-07-12).
-- Backlot depth: 5 roles enforced by RLS, onboarding wizard with server-side
-  progress, crew→producer→owner approval chain, billing depth (seats, invoice
-  history, plan gating), empty-vs-rich scenario pairs. Every state = a persona.
-- Docs discipline: per-package READMEs, docs/ one-pagers, this file,
-  CONTRIBUTING.
+- A persona names a user type. Optional states set up data for the same identity. Keep both in version control.
+- One guarded HTTP handler powers the Next.js overlay, plain HTML and browser automation. The app supplies session cookies through an adapter.
+- Mock is for local UI fixtures. Supabase is the first real session integration. A preview link replays a switch on a private deployment.
+- Three examples test different claims. Vanilla demonstrates portability, the lab exercises the overlay and Polynomial checks real permissions.
 
-## Next
+## When to expand
 
-- **Claim the npm org** `alias-is` (logged-in npmjs.com check; registry showed
-  no packages/user 2026-07-11) and dry-run the publish pipeline
-  (changesets or `pnpm publish -r --dry-run`; `files`/exports already set).
-- **Supabase CLI 2.x locally** — should delete the Kong-restart hack in
-  `examples/playground/scripts/db-reset.mjs`. Coordinate: the "form" project
-  on this machine shares the brew CLI.
-- **`doctor` preflight** — the biggest FRICTION cluster: Docker up, ports
-  free, `.env.local` present, stack healthy, dev login works; wire into
-  `pnpm dev` failure paths.
-- **Pin `supabase/setup-cli` version in CI** (currently `latest` — a
-  future-flake source).
+The next useful proof would be a second real cookie provider in an app outside Next.js. Choose it based on actual requests. An adapter should demonstrate a server-rendered permission change and restore the original session before being listed as supported.
 
-## Later
+For teams testing the same route across many personas, start with a loop in their existing browser runner. Keep assertions, screenshots and reporting there. Hosted dashboards, visual diffs, MCP, persona editing and a new test runner are outside v0.
 
-- **Auth.js adapter** (`@alias-is/adapter-authjs`) — validates
-  `ensureIdentity → mintSession` on a second real provider; self-signed
-  session encode + cookie chunking. Then Clerk.
-- **Coverage view** — one route × N personas side-by-side; the pro-plan
-  billing bug (FRICTION 2026-07-06) is the motivating exhibit.
-- **Continuity** (visual regression per persona) and **Dailies** (per-build
-  diff digest).
-- `create-alias-route` codemod / louder docs for the `%5F_alias__` folder trap.
-- Lint for grant-less `create table` in migrations.
-- Always-mounted hotkey listener so ⌘⇧A works before the lazy chunk mounts.
-- Multi-org `getOrgContext` in Backlot (one-org assumption stands today).
-- Repo visibility flip: `gh repo edit owfie/alias --visibility public`.
-
-## Explicitly not
-
-- A second app archetype (B2C storefront etc.) — one deep demo beats two
-  shallow ones.
-- An MCP surface.
-- Any production override for the environment gates. No exceptions; not a
-  backlog item.
-- Component-boundary mocking (Storybook's job, not ours).
+Earlier [design explorations](docs/archive/ux-brief.md) describe ideas that predate the release. The [README](README.md) is the supported feature list.

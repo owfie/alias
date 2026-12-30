@@ -88,7 +88,7 @@ $surface-h: 44px;
   min-width: $surface-h;
   border-radius: $radius;
   color: var(--ink);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .box-face {
@@ -106,7 +106,11 @@ $surface-h: 44px;
 }
 
 .face-chip { padding: 0 6px; gap: 2px; }
-.face-toolbar { gap: 6px; padding: 0 8px 0 14px; }
+.face-toolbar {
+  gap: 6px;
+  padding: 0 8px 0 14px;
+  max-width: calc(100vw - 34px);
+}
 .face-switching {
   width: $surface-h - 2px; // borders live on the box
   justify-content: center;
@@ -190,13 +194,11 @@ $surface-h: 44px;
   &:focus-visible { @include focus-ring; outline-offset: -2px; }
 }
 
-// The exit always trails the label (right-hand side), and the box grows from
-// the opposite edge — leftward in a right-anchored corner. No reserved slot:
-// at rest the exit is zero-width, so revealing it widens the chip and shifts
-// the label by its 32px. NOTE that shift means a pointer resting on a short
-// chip's centre can end up over the exit once it reveals; `.chip-main` is the
-// precise target for "open the toolbar" (the e2e helpers click it directly
-// rather than the ambiguous container centre).
+// Grow away from the pinned edge. The label stays under the pointer even on
+// a very short chip, so hovering can't turn an open click into an exit.
+.corner-top-right .chip-exit,
+.corner-bottom-right .chip-exit { order: -1; }
+
 .chip:hover .chip-exit,
 .chip:focus-within .chip-exit {
   max-width: 30px;
@@ -313,12 +315,13 @@ $surface-h: 44px;
 .panel {
   @include surface;
   position: absolute;
-  width: 384px;
-  max-height: 440px;
+  width: min(384px, 100vw - 32px);
+  max-height: min(440px, 100dvh - 86px);
   display: flex;
   flex-direction: column;
   border-radius: $panel-radius;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   animation: alias-panel-in var(--alias-motion-fast);
   transform-origin: 100% 100%;
 
@@ -365,6 +368,9 @@ $surface-h: 44px;
 // The chosen persona collapses into a token in the input (§5 state step).
 .token {
   flex: none;
+  cursor: pointer;
+  font: inherit;
+  border: 0;
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -375,6 +381,8 @@ $surface-h: 44px;
   background: var(--ink);
   border-radius: 6px;
   padding: 3px 8px;
+
+  &:focus-visible { @include focus-ring; }
 }
 
 .search {
@@ -412,6 +420,8 @@ $surface-h: 44px;
 
 .list {
   overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 56px;
   padding: 8px;
   flex: 1;
 }
@@ -556,7 +566,7 @@ $surface-h: 44px;
 .error-toast {
   @extend %error-surface;
   position: absolute;
-  width: 300px;
+  width: min(300px, 100vw - 32px);
   border: 1px solid var(--edge);
   border-left: 3px solid var(--warn);
   border-radius: $panel-radius;
@@ -570,6 +580,26 @@ $surface-h: 44px;
 }
 
 // ── Panel footer (picker) ────────────────────────────────────────────────────
+
+.manual-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border-radius: 6px;
+    border: 1px solid var(--ctrl-line);
+    background: var(--ctrl);
+    color: var(--ink);
+    padding: 5px 7px;
+    &:focus { @include focus-ring; }
+  }
+}
 
 .footer {
   flex: none;
@@ -709,6 +739,26 @@ $surface-h: 44px;
 
     &:focus-visible { @include focus-ring; }
   }
+}
+
+@media (max-width: 520px) {
+  .tb-btn span { display: none; }
+}
+
+@media (max-width: 415px) {
+  // Environment is also available from the toolbar.
+  .footer .env-badge { display: none; }
+  .footer .footer-action { flex: 1; padding-inline: 4px; }
+  .tb-btn { padding-inline: 7px; }
+  .tb-close { padding: 0; }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chip .chip-exit { max-width: 30px; opacity: 1; }
+  .search { font-size: 16px; }
+  .row { min-height: 44px; justify-content: center; }
+  .row .states-count { padding: 8px; margin-block: -5px; }
+  .token, .footer button, .info-btn, .change-state { min-height: 36px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

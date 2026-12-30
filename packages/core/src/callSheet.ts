@@ -15,8 +15,7 @@ export function isSafeRoute(route: unknown): route is string {
     route.startsWith('/') &&
     !route.startsWith('//') &&
     !route.startsWith('/\\') &&
-    !route.includes('\n') &&
-    !route.includes('\r')
+    !/[\u0000-\u001f\u007f]/.test(route)
   )
 }
 

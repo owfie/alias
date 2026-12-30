@@ -10,10 +10,7 @@ const DEV_EMAIL = 'dev@polynomial.local'
 const DEV_PASSWORD = 'polynomial-dev'
 
 const chip = (page: Page) => page.locator('[data-alias-host] .chip')
-// The chip is a container holding two controls: .chip-main (open the toolbar)
-// and the hover-revealed .chip-exit (back to yourself). Click the precise one
-// — the container's centre is ambiguous, and once hover reveals the exit it
-// can sit under the centre of a short chip.
+// The launcher and exit are separate buttons on the same chip.
 const chipMain = (page: Page) => page.locator('[data-alias-host] .chip-main')
 const toolbar = (page: Page) => page.locator('[data-alias-host] .toolbar')
 const panel = (page: Page) => page.locator('[data-alias-host] .panel.picker')

@@ -15,6 +15,9 @@ describe('environment resolution', () => {
     expect(resolveEnvName({ NODE_ENV: 'production', ALIAS_ENV: 'staging' } as never)).toBe(
       'staging',
     )
+    expect(resolveEnvName({ NODE_ENV: 'production', ALIAS_ENV: 'development' } as never)).toBe(
+      'production',
+    )
     expect(resolveEnvName({ NODE_ENV: 'production', ALIAS_ENV: 'production' } as never)).toBe(
       'production',
     )
@@ -26,6 +29,9 @@ describe('environment resolution', () => {
   it('falls back to NODE_ENV', () => {
     expect(resolveEnvName({ NODE_ENV: 'production' } as never)).toBe('production')
     expect(resolveEnvName({ NODE_ENV: 'development' } as never)).toBe('development')
-    expect(resolveEnvName({} as never)).toBe('development')
+    expect(resolveEnvName({} as never)).toBe('unknown')
+    expect(resolveEnvName({ NODE_ENV: '' } as never)).toBe('unknown')
+    expect(resolveEnvName({ NODE_ENV: 'test', ALIAS_ENV: 'production' } as never)).toBe('production')
+    expect(resolveEnvName({ VERCEL_ENV: 'other', NODE_ENV: 'test' } as never)).toBe('unknown')
   })
 })

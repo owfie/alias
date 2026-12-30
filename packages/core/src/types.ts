@@ -1,8 +1,5 @@
 /**
  * @alias-is/core — shared types.
- *
- * Vocabulary note: code uses the plain layer only (`persona`, `scenario`,
- * `scene`). Brand terms (Stand-in, Cast, Setup, Call sheet) live in UI copy.
  */
 
 export type AliasEnvName = 'development' | 'preview' | 'staging' | 'production' | 'unknown'

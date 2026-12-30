@@ -1,69 +1,76 @@
 # @alias-is/next
 
-Next.js App Router bindings for [alias](https://github.com/owfie/alias) — view
-your running app as any user, in any state, without logging out. Ships the
-route handler, `<AliasProvider>`, and the `<AliasSwitcher>` overlay (Shadow
-DOM, zero style bleed, tree-shaken out of production builds).
+Switch test users without leaving the current page. The
+[Alias](https://github.com/owfie/alias) overlay works with Next.js App
+Router and React 19. The example below uses Supabase SSR sessions.
 
-## Install (three files)
+Use the [v0.1.0 installation instructions](https://github.com/owfie/alias#use-alias-in-your-app) to install the release packages together.
 
-```bash
-pnpm add @alias-is/next @alias-is/adapter-supabase   # or @alias-is/adapter-mock
-```
+## Add the overlay
+
+Inside the root layout, wrap your page content with `AliasProvider` and
+mount `AliasSwitcher` once.
 
 ```tsx
 // app/layout.tsx
 import { AliasProvider, AliasSwitcher } from '@alias-is/next'
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AliasProvider>
-      {children}
-      <AliasSwitcher />   {/* renders null unless alias is enabled */}
-    </AliasProvider>
+    <html lang="en">
+      <body>
+        <AliasProvider>
+          {children}
+          <AliasSwitcher />
+        </AliasProvider>
+      </body>
+    </html>
   )
 }
 ```
 
-```ts
-// app/api/%5F_alias__/[...op]/route.ts   → serves /api/__alias__/*
-// The %5F prefix matters: a plain __alias__ folder is App-Router-private and
-// silently registers no route.
-import { createAliasHandler } from '@alias-is/next'
-import config from '@/alias.config'
-
-export const { GET, POST } = createAliasHandler(config)
-```
+## Define test users
 
 ```ts
 // alias.config.ts
-import { defineAliasConfig, definePersona } from '@alias-is/next'
+import { defineAliasConfig } from '@alias-is/next'
 import { supabaseAdapter } from '@alias-is/adapter-supabase'
 
 export default defineAliasConfig({
   adapter: supabaseAdapter(),
   personas: [
-    definePersona({
-      id: 'trial-day-13',
-      label: 'Trial user · day 13 · no card',
-      identity: { email: 'trial-day-13@personas.local', orgRole: 'member' },
-      scenario: 'trial-13-no-card',
-    }),
+    { id: 'owner', label: 'Owner', identity: { email: 'owner@personas.local', orgRole: 'owner' } },
+    { id: 'guest', label: 'Guest', identity: { email: 'guest@personas.local', orgRole: 'guest' } },
   ],
-  seed: async (scenario, ctx) => {
-    /* idempotent, identity-scoped, server-only */
-  },
 })
 ```
 
-Set `ALIAS_ENABLED=true`, `NEXT_PUBLIC_ALIAS_ENABLED=true`, and an
-`ALIAS_SECRET` (≥16 chars), press **⌘⇧A**, and switch. The swap survives real
-middleware, RSCs, and row-level security because the adapter mints a genuine
-provider session — nothing is mocked at the component boundary.
+## Mount the server route
 
-In production the handler returns 404 and the overlay is dead-code-eliminated
-from the bundle; there is no override. Environment contract and full security
-model: the [root README](https://github.com/owfie/alias#readme).
+```ts
+// app/api/%5F_alias__/[...op]/route.ts
+import { createAliasHandler } from '@alias-is/next'
+import config from '../../../../alias.config'
 
-`<AliasProvider>` options: `corner`, `hotkeyCode`, `basePath`,
-`onPersonaChange` (default is a full reload).
+export const { GET, POST } = createAliasHandler(config)
+```
+
+Keep the literal `%5F` in the folder name. This lets App Router register
+`/api/__alias__/*` instead of treating the folder as private. If your app
+uses `src/app`, put the config under `src/` too.
+
+## Enable locally
+
+Configure the [Supabase adapter](https://github.com/owfie/alias/tree/main/packages/adapter-supabase)
+with an isolated test project and a server-only service role key. Add
+`ALIAS_ENABLED=true`, `NEXT_PUBLIC_ALIAS_ENABLED=true` and a random server-only
+`ALIAS_SECRET` of at least 16 characters in `.env.local`. Restart Next.js.
+Press **⌘⇧A** or **Ctrl+Shift+A** and select a user.
+
+The provider accepts `corner`, `hotkeyCode`, `basePath` and `onPersonaChange`.
+By default the page reloads after a switch. A custom callback must refresh
+the session and clear stale app data. Pass it from a Client Component.
+
+Leave both flags unset in production to omit the overlay and disable the
+handler. Protect any shared test deployment independently. Everyone with
+access can switch identities.

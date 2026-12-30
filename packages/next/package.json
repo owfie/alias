@@ -1,7 +1,30 @@
 {
   "name": "@alias-is/next",
   "version": "0.1.0",
-  "description": "alias Next.js App Router bindings — route handler, <AliasProvider>, <AliasSwitcher> overlay.",
+  "description": "Switch test users in a running Next.js App Router app with the Alias developer overlay.",
+  "homepage": "https://alias.is",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owfie/alias.git",
+    "directory": "packages/next"
+  },
+  "bugs": {
+    "url": "https://github.com/owfie/alias/issues"
+  },
+  "keywords": [
+    "alias",
+    "devtools",
+    "auth",
+    "personas",
+    "nextjs",
+    "react"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,7 +46,8 @@
   "scripts": {
     "build": "node scripts/build-css.mjs && tsup",
     "test": "vitest run",
-    "typecheck": "node scripts/build-css.mjs && tsc --noEmit"
+    "typecheck": "node scripts/build-css.mjs && tsc --noEmit",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'dist/LICENSE')\""
   },
   "dependencies": {
     "@alias-is/core": "workspace:*",

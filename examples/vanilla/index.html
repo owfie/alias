@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace billing · Alias demo</title>
+<style>
+  body { margin: 12vh auto; max-width: 420px; padding: 0 20px; color: #161616; font: 14px/1.45 system-ui, sans-serif }
+  h1, h2, strong { font-weight: 500 }
+  h1 { font-size: 26px; letter-spacing: -.03em }
+  h2 { font-size: 16px; margin: 0 }
+  p { color: #595959; margin: 4px 0 }
+  section { background: #f6f6f6; border-radius: 16px; padding: 20px; min-height: 76px }
+  form { display: flex; gap: 8px; flex-wrap: wrap; margin: 32px 0 12px }
+  button { font: inherit; font-weight: 500; color: inherit; padding: 9px 16px; border: 0; border-radius: 24px; cursor: pointer }
+  button:hover { background: #ddd }
+  button:disabled { color: white; background: #161616; cursor: default }
+</style>
+<main>
+  <h1>Workspace billing</h1>
+  <section><!-- billing --></section>
+  <form>
+    <button value="owner">Owner</button>
+    <button value="viewer">Viewer</button>
+    <button value="">Back to yourself</button>
+  </form>
+  <p role="status">Switch personas to see what each role can access.</p>
+</main>
+<script type="module">
+  const form = document.querySelector('form')
+  const status = document.querySelector('[role=status]')
+  const base = '/api/__alias__'
+
+  form.onsubmit = async event => {
+    event.preventDefault()
+    const personaId = event.submitter.value
+    const controls = form.querySelectorAll('button:enabled')
+    for (const button of controls) button.disabled = true
+    try {
+      // A fresh intent token keeps the controls usable after an idle period.
+      const state = await fetch(base + '/state')
+      if (!state.ok) throw new Error('Alias is unavailable. Check the server environment.')
+      const { intentToken } = await state.json()
+      const result = await fetch(base + (personaId ? '/switch' : '/exit'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-alias-intent': intentToken },
+        body: JSON.stringify({ personaId, route: location.pathname }),
+      })
+      if (!result.ok) throw new Error('Could not switch. Please try again.')
+      location.reload()
+    } catch (error) {
+      status.textContent = error.message
+      for (const button of controls) button.disabled = false
+    }
+  }
+</script>
+</html>

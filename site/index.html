@@ -1,26 +1,138 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>alias.is</title>
-<style>
-  html, body {
-    height: 100%;
-    margin: 0;
-  }
-  body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    font-weight: 400;
-    font-size: 14px;
-    color: #1e1e1e;
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alias — Switch test users in place</title>
+  <meta name="description" content="Check permissions, reproduce data states and return to your session. Alias is an open-source persona switcher for development and private previews.">
+  <link rel="canonical" href="https://alias.is/">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
 </head>
 <body>
-    Thanks for stopping by. Check back soon.
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 20 20" fill="currentColor">
+      <path d="M12 4.5A3.5 3.5 0 0 0 8.5 1h-4A3.5 3.5 0 0 0 1 4.5v4A3.5 3.5 0 0 0 4.5 12H6v-2H4.5A1.5 1.5 0 0 1 3 8.5v-4A1.5 1.5 0 0 1 4.5 3h4A1.5 1.5 0 0 1 10 4.5V6h2z"/>
+      <rect x="8" y="8" width="11" height="11" rx="3.5"/>
+    </symbol>
+    <symbol id="out" viewBox="0 0 16 16"><path d="M4 12l8-8M4 4h8v8"/></symbol>
+    <symbol id="copy" viewBox="0 0 16 16"><rect x="6" y="6" width="8" height="8" rx="2"/><path d="M10 4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="tick" viewBox="0 0 16 16"><path d="m3 8 3 3 7-7"/></symbol>
+    <symbol id="arrow" viewBox="0 0 16 16"><path d="M2 8h12M9 3l5 5-5 5"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.55v-2.15c-3.21.7-3.88-1.36-3.88-1.36-.53-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.27 5.69.42.36.78 1.06.78 2.14v3.17c0 .3.21.66.8.55A11.5 11.5 0 0 0 12 .8Z"/>
+    </symbol>
+  </svg>
+  <div class="layout">
+    <header>
+      <a href="#overview" class="brand" aria-label="Alias home"><svg aria-hidden="true"><use href="#mark"/></svg>Alias</a>
+      <nav aria-label="Sections" id="sections">
+        <a href="#overview" aria-current="location">Overview</a>
+        <a href="#install">Install</a>
+        <a href="#personas">Personas</a>
+        <a href="#adapters">Adapters</a>
+        <a href="#automation">Automation</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="github" href="https://github.com/owfie/alias"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg class="out" aria-hidden="true"><use href="#out"/></svg></a>
+      <button class="menu" aria-controls="sections" aria-expanded="false">Menu</button>
+    </header>
+
+    <main>
+      <section id="overview">
+        <h1>Your app, as anyone.</h1>
+        <p class="intro">Alias is an open-source devtool for switching test users in place. Check permissions, reproduce a bug, then switch back to your own session.</p>
+        <div class="actions">
+          <a class="primary" href="#install">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <button class="command" data-copy="clone" aria-label="Copy git clone command"><span aria-hidden="true">$</span><code id="clone">git clone https://github.com/owfie/alias.git</code><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+
+        <figure>
+          <div class="browser">
+            <div class="location"><span aria-hidden="true"></span>localhost:3000/projects</div>
+            <div class="app">
+              <div class="landscape"></div>
+              <div class="projects" aria-live="polite" aria-atomic="true">
+                <div class="workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 19 9-15 4 7-5 8zm11 0 5-8 5 8z"/></svg>Summit Studio</div>
+                <div class="title">Projects <span id="total">3</span></div>
+                <ul id="project-list">
+                  <li><span class="glyph lilac"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 8 4-8 4-8-4zm-8 8 8 4 8-4M2 14l8 4 8-4"/></svg></span>Design system</li>
+                  <li><span class="glyph sky"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.5" ry="8"/><path d="M2 10h16"/></svg></span>Website redesign</li>
+                  <li><span class="glyph amber"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3m-4 4v1"/></svg></span>Hiring plan</li>
+                </ul>
+                <p id="access">You can manage all projects.</p>
+              </div>
+              <div class="picker">
+                <div id="choices" role="group" aria-label="Switch persona">
+                  <div class="picker-title">Switch persona <kbd>⇧ ⌘ A</kbd></div>
+                  <button data-role="owner" aria-pressed="true"><span class="avatar owner" aria-hidden="true"></span>Owner <svg aria-hidden="true"><use href="#tick"/></svg></button>
+                  <button data-role="member" aria-pressed="false"><span class="avatar member" aria-hidden="true"></span>Member <svg aria-hidden="true"><use href="#tick"/></svg></button>
+                  <button data-role="guest" aria-pressed="false"><span class="avatar guest" aria-hidden="true"></span>Guest <svg aria-hidden="true"><use href="#tick"/></svg></button>
+                  <button data-role="self" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4 2 8l4 4M2 8h8a4 4 0 0 1 4 4"/></svg>Back to yourself</button>
+                </div>
+                <button class="chip" aria-controls="choices" aria-expanded="true" aria-label="Toggle persona picker">
+                  <svg aria-hidden="true"><use href="#mark"/></svg><span id="active">Owner</span><i></i>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <figcaption><span class="hint">Try it</span><span id="hint">Switch to Guest to see which projects disappear.</span></figcaption>
+        </figure>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p>Start with a tiny billing app. It runs on Node.js 22+ and pnpm, with a mock session and no database.</p>
+        <div class="snippet"><pre><code id="setup">git clone https://github.com/owfie/alias.git
+cd alias
+pnpm install
+pnpm dev:demo</code></pre><button data-copy="setup" aria-label="Copy setup commands"><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+        <p>Open <code>http://127.0.0.1:3230</code> and pick Owner. The invoice appears. Choose Viewer to see the same page with billing access removed.</p>
+        <a class="guide" href="https://github.com/owfie/alias#use-alias-in-your-app">Integrate with your app <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </section>
+
+      <section id="personas">
+        <h2>Personas</h2>
+        <p>A persona is a test user you define in code. Give one user several states to reproduce edge cases with the same identity.</p>
+        <div class="snippet"><pre><code id="sample">definePersona({
+  id: <b>'pro'</b>,
+  label: <b>'Pro'</b>,
+  identity: { email: <b>'pro@personas.local'</b> },
+  states: [
+    { id: <b>'expired'</b>, label: <b>'Expired card'</b>, scenario: <b>'past-due'</b> },
+    { id: <b>'full'</b>, label: <b>'All seats filled'</b>, scenario: <b>'seats-full'</b> },
+  ],
+})</code></pre><button data-copy="sample" aria-label="Copy persona definition"><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+        <p>Your seed function sets up the selected scenario on every switch. In the Next.js picker, copy a preview link to give a teammate the same route, persona and state. Links expire after 15 minutes by default.</p>
+      </section>
+
+      <section id="adapters">
+        <h2>Adapters</h2>
+        <p>Choose how your app gets a session. The Next.js App Router integration includes a keyboard-driven picker. Other frontends can call the same HTTP endpoints on a Node server.</p>
+        <a class="row" href="https://github.com/owfie/alias/tree/main/packages/adapter-mock"><strong>Mock</strong><span>Render fixture data from a local test cookie.</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="row" href="https://github.com/owfie/alias/tree/main/packages/adapter-supabase"><strong>Supabase</strong><span>Test real SSR sessions and row-level security.</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="row" href="https://github.com/owfie/alias/tree/main/packages/core#connect-your-own-auth"><strong>Custom</strong><span>Use your own cookie-based session provider.</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      </section>
+
+      <section id="automation">
+        <h2>Automation</h2>
+        <p>Give a browser test or coding agent the persona ID. It can switch through the same API as the picker, reload the page and check what changed. Keep each parallel test in its own browser context.</p>
+        <a class="guide" href="https://github.com/owfie/alias/tree/main/examples/vanilla#drive-it-from-a-test-or-agent">See the Playwright example <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </section>
+
+      <section id="faq">
+        <h2>FAQ</h2>
+        <details><summary>Does Alias work without Next.js?</summary><p>Yes. Mount the Fetch handler on your Node server and call it from your frontend. The ready-made overlay currently requires Next.js. The plain Node example includes a small HTML switcher.</p></details>
+        <details><summary>Do I need a real auth provider?</summary><p>For fixture screens, your app can read the mock cookie. To test your actual permission checks, use the Supabase adapter or implement your own adapter. The mock cookie is unsigned and must never authorize access to real data.</p></details>
+        <details><summary>Can I use it in production?</summary><p>No. Alias is disabled by default and refuses production requests. Use isolated data on localhost or an access-controlled test deployment. Anyone with access to the handler can switch into the configured accounts.</p></details>
+        <details><summary>What happens when I switch back?</summary><p>Alias restores the session cookies it saved on your first switch. Your original session can still expire, and switching back won’t undo database changes.</p></details>
+      </section>
+      <footer><a href="https://github.com/owfie/alias/blob/main/LICENSE">MIT license</a><a href="#overview">Back to top ↑</a></footer>
+    </main>
+  </div>
+  <div class="notice" role="status"></div>
 </body>
 </html>

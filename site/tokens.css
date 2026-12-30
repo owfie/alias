@@ -1,0 +1,67 @@
+/* Atto's Figma palette and scales. No app reset or unprefixed custom properties. */
+:root {
+  --atto-font: var(--font-inter, Inter), -apple-system, sans-serif;
+  --atto-bg: #fff;
+  --atto-surface: #f9f9f9;
+  --atto-surface-hover: #f4f4f4;
+  --atto-surface-press: #efefef;
+  --atto-skeleton: #ebebeb;
+  --atto-ink: #202020;
+  --atto-ink-hover: #333;
+  --atto-muted: rgb(0 0 0 / 39%);
+  --atto-secondary: #686868;
+  --atto-icon: #9c9c9c;
+  --atto-faint: #d9d9d9;
+  --atto-chevron: #c4c4c4;
+  --atto-on-dark: #f9f9f9;
+  --atto-on-dark-muted: rgb(255 255 255 / 65%);
+  --atto-scrim: rgb(32 32 32 / 22%);
+
+  --atto-mint: #00cd6f;
+  --atto-mint-bg: #e1fff2;
+  --atto-mint-ink: #007649;
+  --atto-sky: #00b5ff;
+  --atto-sky-bg: #dbf5ff;
+  --atto-sky-ink: #006b98;
+  --atto-rose: #ff5c74;
+  --atto-rose-bg: #ffecef;
+  --atto-rose-ink: #bc2944;
+  --atto-amber: #f5a623;
+  --atto-amber-bg: #fff5e0;
+  --atto-amber-ink: #925600;
+  --atto-lilac: #8b7cf6;
+  --atto-lilac-bg: #efecff;
+  --atto-lilac-ink: #6050b5;
+
+  --atto-r-xs: 4px;
+  --atto-r-sm: 6px;
+  --atto-r-md: 8px;
+  --atto-r-lg: 12px;
+  --atto-r-xl: 16px;
+  --atto-r-2xl: 20px;
+  --atto-r-pill: 999px;
+
+  --atto-space-1: 4px;
+  --atto-space-2: 8px;
+  --atto-space-3: 12px;
+  --atto-space-4: 16px;
+  --atto-space-5: 20px;
+  --atto-space-6: 24px;
+  --atto-space-8: 32px;
+  --atto-space-12: 48px;
+  --atto-space-16: 64px;
+
+  --atto-text-xs: 10px;
+  --atto-text-sm: 11px;
+  --atto-text-md: 12px;
+  --atto-text-base: 13px;
+  --atto-text-lg: 14px;
+  --atto-text-xl: 16px;
+  --atto-text-2xl: 20px;
+  --atto-text-3xl: 26px;
+
+  --atto-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --atto-ease-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --atto-fast: 140ms;
+  --atto-med: 220ms;
+}

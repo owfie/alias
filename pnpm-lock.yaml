@@ -116,6 +116,15 @@ importers:
         specifier: ^5.9.2
         version: 5.9.3
 
+  examples/vanilla:
+    dependencies:
+      '@alias-is/adapter-mock':
+        specifier: workspace:*
+        version: link:../../packages/adapter-mock
+      '@alias-is/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   packages/adapter-mock:
     dependencies:
       '@alias-is/core':

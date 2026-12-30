@@ -1,48 +1,23 @@
 # Contributing
 
-## Setup
+Use Node.js 22+ and the pnpm version pinned in the root manifest. Run `pnpm install` and `pnpm build` first.
 
-```bash
-pnpm install
-pnpm dev        # builds packages, boots the Supabase stack, starts Backlot on :3210
-pnpm dev:lab    # overlay lab on :3220 — no Docker needed
-```
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev:demo` | Plain Node billing example on 3230 |
+| `pnpm dev:site` | Static landing page on 3240 |
+| `pnpm dev:lab` | [Next.js overlay lab](docs/overlay-lab.md) on 3220 |
+| `pnpm dev` | Polynomial on 3210 with local Supabase on 553xx. Requires Docker and Supabase CLI. |
+| `pnpm typecheck` and `pnpm test` | Type and package checks |
+| `pnpm check:pack` | Verify package tarballs and imports after a build |
+| `pnpm test:examples` | Landing page and vanilla browser tests |
+| `pnpm e2e` | Reset the **local playground database** and run the serial Next.js suite |
+| `pnpm check:prod-gate` | Build and verify the disabled overlay and production 404 on port 3105 |
 
-Read [FRICTION.md](./FRICTION.md) before touching stack setup, and
-[HANDOFF.md](./HANDOFF.md) for current state. Ports are deliberately
-non-default (3210/3220/553xx) — don't "fix" them.
+Install Chromium once with `pnpm --filter alias-e2e exec playwright install chromium`. For an existing compatible browser, set `CHROMIUM_PATH`. With the local Supabase stack running, use `pnpm --filter @alias-is/adapter-supabase test:integration` to verify provider sessions.
 
-## House rules
+Update the relevant documentation and tests alongside behavior changes. Give reviewers the route, persona and state to try. Keep signed preview links, real user data and secrets out of public issues, logs and pull requests.
 
-1. **A PR that changes behavior updates the relevant doc in the same PR.**
-   Root README, `docs/` one-pagers, package READMEs, this file — whichever
-   describes the thing you changed. Docs drift is the exact disease this
-   product exists to fight; we don't get to have it.
-2. **Every papercut gets a line in FRICTION.md** — date · what hurt ·
-   severity. That file is the roadmap's input.
-3. **No one logs out/in manually to view a role.** If you had to, add the
-   missing persona instead of hand-mutating data.
-4. **PRs that touch persona-visible UI carry call sheets** — a link per
-   affected persona.
-5. **Feature ideas mid-build go to [ROADMAP.md](./ROADMAP.md)** as one line,
-   not into the diff.
+Keep provider-specific logic in adapters. The handler owns environment checks, intent tokens, session restoration and audit records. The app owns memberships and repeatable fixture seeds. Include explicit grants with new demo migrations. Edit `overlay.scss`, as the build generates `overlay.css.ts`.
 
-## Invariants (do not "fix")
-
-- Security gates: default-off, production hard-refusal (404 + DCE'd overlay),
-  server-only service key (CI greps bundles), intent tokens, audit on every
-  mint/exit, reserved fixture emails only.
-- Dependency flow: `next`/`adapter-*` → `core` → `jose`. Nothing
-  provider-specific enters core.
-- The route folder stays `%5F_alias__` (App Router private-folder rule).
-- `packages/next/src/overlay/overlay.css.ts` is generated — edit
-  `overlay.scss`.
-- The `"use client"` banner setup in `packages/next/tsup.config.ts` is
-  load-bearing.
-- Migrations carry explicit `GRANT`s.
-- pnpm only; TS strict; new runtime deps get called out in the PR.
-
-## Definition of done
-
-CI green end-to-end. The e2e suite (`pnpm e2e`) is the executable spec — new
-behavior grows a spec, and `00-warmup.spec.ts` must keep sorting first.
+See [release checks](docs/releasing.md) and [v0 scope](ROADMAP.md). The site uses a local copy of Atto UI’s CSS tokens, its control sizing and the accompanying Inter fonts. The static picker simulates roles in the browser and never exposes a live session endpoint.

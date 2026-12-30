@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # Approval chain
 
 Crew submit a budget/schedule change request → a producer marks it reviewed →

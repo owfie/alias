@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # Backlot roles — RLS as the demo
 
 Five roles (`owner · admin · producer · crew · client-viewer`) live on

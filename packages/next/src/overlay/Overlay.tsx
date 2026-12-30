@@ -56,6 +56,7 @@ type Step = { name: 'persona' } | { name: 'state'; personaId: string }
 type LastAction =
   | { kind: 'switch'; personaId: string; stateId: string | null }
   | { kind: 'exit' }
+  | { kind: 'link'; personaId: string; stateId: string | null; route: string }
 
 const CACHE_LIB_GLOBALS = [
   '__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__',
@@ -63,7 +64,7 @@ const CACHE_LIB_GLOBALS = [
   '__APOLLO_CLIENT__',
 ]
 
-const DOCS_URL = 'https://alias.is/docs'
+const DOCS_URL = 'https://github.com/owfie/alias#readme'
 const HIDDEN_KEY = 'alias:hidden'
 
 // §6 motion tokens — the soft spring drives the chip↔toolbar container morph,
@@ -83,21 +84,10 @@ const FACE_FADE: Transition = { duration: 0.13, ease: 'easeOut' }
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 function AliasMark() {
-  // PLACEHOLDER mark — a neutral rounded square, deliberately not a logo.
-  // The real mark is owed to the Figma round; this replaced the film-era
-  // clapperboard so nothing in the product still reads as Backlot.
   return (
-    <svg className="mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <rect
-        x="3.25"
-        y="3.25"
-        width="13.5"
-        height="13.5"
-        rx="4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
+    <svg className="mark" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M12 4.5A3.5 3.5 0 0 0 8.5 1h-4A3.5 3.5 0 0 0 1 4.5v4A3.5 3.5 0 0 0 4.5 12H6v-2H4.5A1.5 1.5 0 0 1 3 8.5v-4A1.5 1.5 0 0 1 4.5 3h4A1.5 1.5 0 0 1 10 4.5V6h2z" />
+      <rect x="8" y="8" width="11" height="11" rx="3.5" />
     </svg>
   )
 }
@@ -169,6 +159,7 @@ export default function Overlay() {
   const [highlight, setHighlight] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [copied, setCopied] = useState(false)
+  const [manualLink, setManualLink] = useState<string | null>(null)
   const [reportCopied, setReportCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hiddenForSession, setHiddenForSession] = useState(false)
@@ -245,7 +236,10 @@ export default function Overlay() {
 
   const loadState = useCallback(async (): Promise<OverlayState | null> => {
     try {
-      const res = await fetch(`${basePath}/state`, { headers: { accept: 'application/json' } })
+      const res = await fetch(`${basePath}/state`, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+      })
       if (!res.ok) {
         if (process.env.NODE_ENV !== 'production' && res.status === 404 && !warned404.current) {
           warned404.current = true
@@ -336,6 +330,8 @@ export default function Overlay() {
     if (!pickerOpen) {
       setStep({ name: 'persona' })
       setQuery('')
+      setManualLink(null)
+      setCopied(false)
     }
   }, [pickerOpen])
 
@@ -353,6 +349,10 @@ export default function Overlay() {
     }
   }, [pickerOpen, step, query, personaRows, stateRows, state])
 
+  useEffect(() => {
+    panelRef.current?.querySelector('.highlighted')?.scrollIntoView({ block: 'nearest' })
+  }, [highlight, step, query, pickerOpen])
+
   const openPicker = useCallback(() => {
     setView('toolbar')
     setPanel('picker')
@@ -365,13 +365,16 @@ export default function Overlay() {
 
   const applyChange = useCallback(async () => {
     if (onPersonaChange) {
-      await onPersonaChange()
-    } else {
-      // v0 default: 100% correct beats ~1s faster. router.refresh() keeps
-      // client component state and client caches — chimeric half-swapped UI.
-      window.location.reload()
+      try {
+        await onPersonaChange()
+        // Soft refreshes can preserve the overlay instance across a switch.
+        if (await loadState()) return
+      } catch {
+        // The session already changed. Fall back to a full refresh.
+      }
     }
-  }, [onPersonaChange])
+    window.location.reload()
+  }, [onPersonaChange, loadState])
 
   type PostResult =
     | { ok: true; data: Record<string, unknown> }
@@ -402,7 +405,7 @@ export default function Overlay() {
         }
         return { ok: true, data: (await res.json()) as Record<string, unknown> }
       } catch {
-        return { ok: false, message: 'Network error — nothing was changed.' }
+        return { ok: false, message: 'Network error. Check your connection and try again.' }
       }
     },
     [basePath, loadState],
@@ -443,34 +446,42 @@ export default function Overlay() {
     }
   }, [phase, post, applyChange, collapseAll])
 
-  const retry = useCallback(() => {
-    const last = lastActionRef.current
-    if (!last) return
-    if (last.kind === 'switch') void doSwitch(last.personaId, last.stateId)
-    else void doExit()
-  }, [doSwitch, doExit])
-
-  const copyPreviewLink = useCallback(async () => {
-    const personaId =
-      state?.activePersonaId ??
-      (step.name === 'state' ? step.personaId : personaRows[highlight]?.id)
-    if (!personaId) return
-    const result = await post('callsheet', { personaId, route: currentRoute() })
-    if (!result.ok) {
-      setError(result.message)
-      return
-    }
-    if (typeof result.data.url === 'string') {
+  const copyPreviewLink = useCallback(
+    async (personaId: string, stateId: string | null, route: string) => {
+      const action = { kind: 'link', personaId, stateId, route } as const
+      lastActionRef.current = action
+      setError(null)
+      setManualLink(null)
+      setCopied(false)
+      const result = await post('callsheet', { personaId, stateId, route })
+      // A newer switch or copy has taken over the retry action.
+      if (lastActionRef.current !== action) return
+      if (!result.ok || typeof result.data.url !== 'string') {
+        setError(result.ok ? 'No preview link returned.' : result.message)
+        return
+      }
       try {
         await navigator.clipboard.writeText(result.data.url)
         setCopied(true)
         window.setTimeout(() => setCopied(false), 1600)
       } catch {
-        // clipboard unavailable (permissions/insecure context) — surface the URL
-        console.info(`[alias] preview link: ${result.data.url}`)
+        // Keep the short-lived signed URL out of the host's console.
+        setManualLink(result.data.url)
       }
+    },
+    [post],
+  )
+
+  const retry = useCallback(() => {
+    const last = lastActionRef.current
+    if (!last) return
+    if (last.kind === 'switch') void doSwitch(last.personaId, last.stateId)
+    else if (last.kind === 'exit') void doExit()
+    else {
+      openPicker()
+      void copyPreviewLink(last.personaId, last.stateId, last.route)
     }
-  }, [state?.activePersonaId, step, personaRows, highlight, post])
+  }, [doSwitch, doExit, copyPreviewLink, openPicker])
 
   const enterStateStep = useCallback((personaId: string) => {
     setStep({ name: 'state', personaId })
@@ -498,6 +509,15 @@ export default function Overlay() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === hotkeyCode && (e.metaKey || e.ctrlKey) && e.shiftKey) {
         e.preventDefault()
+        if (phase === 'switching') return
+        if (hiddenForSession) {
+          try {
+            window.sessionStorage.removeItem(HIDDEN_KEY)
+          } catch {
+            // Storage unavailable. Restore for the current page.
+          }
+          setHiddenForSession(false)
+        }
         if (panel === 'picker') collapseAll()
         else openPicker()
         return
@@ -514,7 +534,7 @@ export default function Overlay() {
       overlaySignal.ready = false
       window.removeEventListener('keydown', onKey)
     }
-  }, [state, hotkeyCode, panel, view, openPicker, collapseAll])
+  }, [state, hotkeyCode, panel, view, phase, hiddenForSession, openPicker, collapseAll])
 
   // Collapse on outside click (composedPath — we live in a shadow root).
   useEffect(() => {
@@ -523,25 +543,52 @@ export default function Overlay() {
     const onDown = (e: MouseEvent) => {
       if (host && !e.composedPath().includes(host)) collapseAll()
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
   }, [panel, view, collapseAll])
 
+  const previousPanel = useRef<Panel>(null)
   useEffect(() => {
-    if (pickerOpen) searchRef.current?.focus()
-    else if (view === 'chip') chipRef.current?.focus()
-  }, [pickerOpen, view])
+    if (panel === 'picker') searchRef.current?.focus()
+    else if (panel) panelRef.current?.querySelector('button')?.focus()
+    else if (view === 'toolbar') {
+      const trigger = `[data-panel="${previousPanel.current ?? 'picker'}"]`
+      boxRef.current?.querySelector<HTMLElement>(trigger)?.focus()
+    } else chipRef.current?.focus()
+    previousPanel.current = panel
+  }, [panel, view])
 
   const onPanelKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
+      if (e.nativeEvent.isComposing) return
       if (e.key === 'Escape') {
         // Esc pops one step; Esc at the persona step closes the picker (the
         // toolbar stays — it is the way back).
         e.preventDefault()
-        if (step.name === 'state') popStep()
+        if (pickerOpen && step.name === 'state') popStep()
         else setPanel(null)
         return
       }
+      if (e.key === 'Tab') {
+        const panelEl = panelRef.current
+        if (!panelEl) return
+        const selector = 'button:not([disabled]):not([tabindex="-1"]), input, a[href]'
+        const focusables = Array.from(panelEl.querySelectorAll<HTMLElement>(selector))
+          .filter((element) => element.getClientRects().length > 0)
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (!first || !last) return
+        const active = (panelEl.getRootNode() as ShadowRoot).activeElement
+        if (e.shiftKey ? active === first : active === last) {
+          e.preventDefault()
+          const next = e.shiftKey ? last : first
+          next.focus()
+        }
+        return
+      }
+      // Buttons and links must handle Enter themselves. Only the search
+      // combobox can activate the highlighted row.
+      if (e.target !== searchRef.current) return
       if (e.key === 'Backspace' && step.name === 'state' && query === '') {
         // Backspace on an empty query removes the token → persona step.
         e.preventDefault()
@@ -588,27 +635,8 @@ export default function Overlay() {
         }
         return
       }
-      if (e.key === 'Tab') {
-        // Focus trap: cycle within the panel.
-        const panelEl = panelRef.current
-        if (!panelEl) return
-        const focusables = Array.from(
-          panelEl.querySelectorAll<HTMLElement>('button:not([disabled]), input'),
-        )
-        if (focusables.length === 0) return
-        const first = focusables[0]!
-        const last = focusables[focusables.length - 1]!
-        const active = (panelEl.getRootNode() as ShadowRoot).activeElement
-        if (!e.shiftKey && active === last) {
-          e.preventDefault()
-          first.focus()
-        } else if (e.shiftKey && active === first) {
-          e.preventDefault()
-          last.focus()
-        }
-      }
     },
-    [step, query, rowCount, personaRows, stateRows, highlight, state, doSwitch, popStep, enterStateStep],
+    [pickerOpen, step, query, rowCount, personaRows, stateRows, highlight, state, doSwitch, popStep, enterStateStep],
   )
 
   const copyReport = useCallback(async () => {
@@ -638,8 +666,9 @@ export default function Overlay() {
     } catch {
       // storage unavailable — hide for this render anyway
     }
+    collapseAll()
     setHiddenForSession(true)
-  }, [])
+  }, [collapseAll])
 
   if (!container) return <div ref={hostRef} data-alias-host="" />
 
@@ -655,7 +684,14 @@ export default function Overlay() {
     ? `${active.label}${activeStateLabel ? ` · ${activeStateLabel}` : ''}`
     : 'You'
   const badge = envBadge(state.env)
-  const hotkeyLabel = `⌘⇧${hotkeyCode.replace(/^Key/, '')}`
+  const modifierLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘⇧' : 'Ctrl+Shift+'
+  const hotkeyLabel = `${modifierLabel}${hotkeyCode.replace(/^Key/, '')}`
+  // Share the running session. As yourself, preview the highlighted fixture.
+  const highlighted = stepPersona ? stateRows[highlight] && stepPersona : personaRows[highlight]
+  const preview = active ?? highlighted
+  const previewState = active
+    ? state.activeStateId
+    : stepPersona ? stateRows[highlight]?.stateId ?? null : null
 
   const listChildren: React.ReactNode[] = []
   if (step.name === 'persona') {
@@ -677,6 +713,7 @@ export default function Overlay() {
           key={p.id}
           id={`alias-option-${p.id}`}
           role="option"
+          tabIndex={-1}
           aria-selected={p.id === state.activePersonaId}
           className={[
             'row',
@@ -685,7 +722,7 @@ export default function Overlay() {
           ]
             .filter(Boolean)
             .join(' ')}
-          onMouseEnter={() => setHighlight(i)}
+          onMouseMove={() => setHighlight(i)}
           onClick={() =>
             void doSwitch(p.id, p.id === state.activePersonaId ? state.activeStateId : null)
           }
@@ -719,11 +756,12 @@ export default function Overlay() {
           key={r.stateId ?? '__default__'}
           id={`alias-option-state-${r.stateId ?? 'default'}`}
           role="option"
+          tabIndex={-1}
           aria-selected={isCurrent}
           className={['row', isCurrent ? 'current' : '', i === highlight ? 'highlighted' : '']
             .filter(Boolean)
             .join(' ')}
-          onMouseEnter={() => setHighlight(i)}
+          onMouseMove={() => setHighlight(i)}
           onClick={() => void doSwitch(step.personaId, r.stateId)}
           type="button"
         >
@@ -768,12 +806,17 @@ export default function Overlay() {
       onKeyDown={onPanelKeyDown}
     >
       <div className="search-bar">
-        {stepPersona ? <span className="token">{stepPersona.label}</span> : null}
+        {stepPersona ? (
+          <button type="button" className="token" aria-label="Back to personas" onClick={popStep}>
+            ‹ {stepPersona.label}
+          </button>
+        ) : null}
         <input
           ref={searchRef}
           className="search"
           type="text"
           role="combobox"
+          aria-label={stepPersona ? `Search states for ${stepPersona.label}` : 'Search personas'}
           aria-expanded="true"
           aria-controls="alias-listbox"
           aria-activedescendant={
@@ -815,6 +858,18 @@ export default function Overlay() {
           </div>
         )}
       </div>
+      {manualLink ? (
+        <label className="manual-link">
+          Copy this link manually
+          <input
+            readOnly
+            value={manualLink}
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            onClick={(e) => e.currentTarget.select()}
+          />
+        </label>
+      ) : null}
       <div className="footer">
         <button
           type="button"
@@ -824,7 +879,13 @@ export default function Overlay() {
         >
           Back to yourself
         </button>
-        <button type="button" className="footer-action" onClick={() => void copyPreviewLink()}>
+        <button
+          type="button"
+          className="footer-action"
+          disabled={!preview}
+          title={preview ? `Copy preview link for ${preview.label}` : undefined}
+          onClick={() => preview && void copyPreviewLink(preview.id, previewState, currentRoute())}
+        >
           {copied ? 'Link copied ✓' : 'Copy preview link'}
         </button>
         <button
@@ -841,7 +902,7 @@ export default function Overlay() {
   )
 
   const envPanel = (
-    <div className="panel info" role="dialog" aria-label="alias — environment">
+    <div className="panel info" role="dialog" aria-label="alias — environment" ref={panelRef} onKeyDown={onPanelKeyDown}>
       <div className="panel-head">
         <span className="panel-title">Environment</span>
         <span className="panel-sub">alias</span>
@@ -874,7 +935,7 @@ export default function Overlay() {
   )
 
   const settingsPanel = (
-    <div className="panel info" role="dialog" aria-label="alias — settings">
+    <div className="panel info" role="dialog" aria-label="alias — settings" ref={panelRef} onKeyDown={onPanelKeyDown}>
       <div className="panel-head">
         <span className="panel-title">Alias</span>
         <span className="panel-sub">settings</span>
@@ -895,7 +956,7 @@ export default function Overlay() {
         <div className="info-row">
           <span className="info-label">Docs</span>
           <a className="info-link" href={DOCS_URL} target="_blank" rel="noreferrer">
-            alias.is/docs →
+            GitHub README →
           </a>
         </div>
       </div>
@@ -923,6 +984,8 @@ export default function Overlay() {
         <span className="tb-actions">
           <button
             type="button"
+            data-panel="picker"
+            aria-expanded={pickerOpen}
             className={`tb-btn${pickerOpen ? ' active' : ''}`}
             onClick={() => (pickerOpen ? setPanel(null) : setPanel('picker'))}
           >
@@ -931,20 +994,26 @@ export default function Overlay() {
           </button>
           <button
             type="button"
+            data-panel="env"
+            aria-label={`Environment: ${badge}`}
+            aria-expanded={panel === 'env'}
             className={`tb-btn${panel === 'env' ? ' active' : ''}`}
             title={`environment: ${state.env}`}
             onClick={() => setPanel(panel === 'env' ? null : 'env')}
           >
             <IconEnv />
-            {badge}
+            <span>{badge}</span>
           </button>
           <button
             type="button"
+            data-panel="settings"
+            aria-label="Settings"
+            aria-expanded={panel === 'settings'}
             className={`tb-btn${panel === 'settings' ? ' active' : ''}`}
             onClick={() => setPanel(panel === 'settings' ? null : 'settings')}
           >
             <IconSliders />
-            Settings
+            <span>Settings</span>
           </button>
           <span className="tb-sep" aria-hidden="true" />
           <button type="button" className="tb-btn tb-close" aria-label="Collapse" onClick={collapseAll}>
@@ -958,8 +1027,7 @@ export default function Overlay() {
           ref={chipRef}
           type="button"
           className="chip-main"
-          aria-haspopup="dialog"
-          aria-expanded={false}
+          aria-label={`Open Alias toolbar — ${identityLine}`}
           onClick={() => setView('toolbar')}
           title={`alias — ${hotkeyLabel}`}
         >

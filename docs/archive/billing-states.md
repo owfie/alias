@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # Billing states
 
 Billing depth is a matrix of plan × role × payment state, and each cell is one

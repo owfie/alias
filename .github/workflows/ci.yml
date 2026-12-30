@@ -31,6 +31,9 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Pack and verify public packages
+        run: pnpm check:pack
+
       - name: Overlay lab build (exercises the from-source webpack alias)
         run: pnpm --filter overlay-lab build
 
@@ -45,11 +48,16 @@ jobs:
           supabase start
 
       - name: Adapter integration tests
+        env:
+          REQUIRE_SUPABASE: "true"
         run: pnpm --filter @alias-is/adapter-supabase test:integration
 
       - name: Install Playwright browsers
         working-directory: e2e
         run: pnpm exec playwright install --with-deps chromium
+
+      - name: Landing page and vanilla demo
+        run: pnpm test:examples
 
       - name: E2E
         run: pnpm e2e

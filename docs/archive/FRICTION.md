@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # FRICTION.md — dogfooding log
 
 One line per papercut: date · what hurt · severity (high/med/low). This file is

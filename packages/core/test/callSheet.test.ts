@@ -42,6 +42,7 @@ describe('call-sheet tokens', () => {
     expect(isSafeRoute('https://evil.example')).toBe(false)
     expect(isSafeRoute('/\\evil')).toBe(false)
     expect(isSafeRoute('relative')).toBe(false)
+    expect(isSafeRoute('/\t/example.com')).toBe(false)
     expect(() =>
       mintCallSheetToken(SECRET, { route: 'https://evil.example', personaId: 'p' }, 900),
     ).toThrow(/same-app path/)

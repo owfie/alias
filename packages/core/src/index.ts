@@ -6,6 +6,7 @@ export * from './returnCookie.js'
 export * from './callSheet.js'
 export * from './config.js'
 export * from './pipeline.js'
+export { createAliasHandler, type AliasHandler } from './handler.js'
 export { defaultAudit } from './audit.js'
 export {
   encryptPayload,

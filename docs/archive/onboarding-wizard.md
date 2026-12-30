@@ -1,3 +1,5 @@
+> Archived design notes. The [current README](../../README.md) describes the released product.
+
 # Onboarding wizard
 
 A 4-step org setup (studio profile → first production → invites → review)

@@ -1,7 +1,30 @@
 {
   "name": "@alias-is/adapter-supabase",
   "version": "0.1.0",
-  "description": "alias auth adapter for Supabase — mints genuine GoTrue sessions that survive middleware and RLS.",
+  "description": "Use real Supabase SSR sessions for Alias test users in local and isolated preview apps.",
+  "homepage": "https://alias.is",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owfie/alias.git",
+    "directory": "packages/adapter-supabase"
+  },
+  "bugs": {
+    "url": "https://github.com/owfie/alias/issues"
+  },
+  "keywords": [
+    "alias",
+    "devtools",
+    "auth",
+    "personas",
+    "supabase",
+    "ssr"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -20,7 +43,8 @@
     "build": "tsup",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'dist/LICENSE')\""
   },
   "dependencies": {
     "@alias-is/core": "workspace:*"

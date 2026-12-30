@@ -73,12 +73,10 @@ export function storageKeyForUrl(url: string): string {
   return `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
 }
 
-/** Does this cookie belong to a Supabase auth session (any chunk, any suffix)? */
+/** Never capture or restore another Supabase project's session. */
 export function isSupabaseAuthCookie(name: string, storageKey: string): boolean {
-  if (name === storageKey || name.startsWith(`${storageKey}.`)) return true
-  // Cover code-verifier and other storage-key-suffixed cookies too.
-  if (name.startsWith(`${storageKey}-`)) return true
-  return /^sb-[^=;\s]*-auth-token(\.\d+)?$/.test(name)
+  if (!name.startsWith(storageKey)) return false
+  return /^(?:-code-verifier)?(?:\.\d+)?$/.test(name.slice(storageKey.length))
 }
 
 /** Combine base + numbered chunks the way @supabase/ssr does. */
@@ -143,7 +141,7 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
   let admin: SupabaseClient | null = null
   // Per-run passwords: ensureIdentity rotates the fixture password on every
   // switch; mintSession (same pipeline run) signs in with it.
-  const passwords = new Map<string, string>()
+  const passwords = new WeakMap<Identity, string>()
 
   function opts(): ResolvedOptions {
     resolved ??= resolveOptions(options)
@@ -185,10 +183,10 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
       const client = adminClient()
       const password = crypto.randomUUID() + crypto.randomUUID()
       const appMetadata = {
-        alias: true,
         ...(persona.identity.orgRole ? { role: persona.identity.orgRole } : {}),
         ...(persona.identity.org ? { org: persona.identity.org } : {}),
         ...persona.identity.appMetadata,
+        alias: true,
       }
 
       let user = await findUserByEmail(email)
@@ -212,6 +210,14 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
       }
       if (!user) throw new AliasError(500, 'could not resolve fixture user', 'provider-error')
 
+      if (user.app_metadata?.alias !== true) {
+        throw new AliasError(
+          409,
+          'The configured email already belongs to an account outside Alias.',
+          'not-fixture',
+        )
+      }
+
       // Self-healing: reconcile password + metadata to spec on EVERY switch.
       const { error: updateError } = await client.auth.admin.updateUserById(user.id, {
         password,
@@ -222,7 +228,6 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
       if (updateError) {
         throw new AliasError(500, `updateUserById failed: ${updateError.message}`, 'provider-error')
       }
-      passwords.set(persona.id, password)
 
       let orgId: string | undefined
       if (ensureMembership) {
@@ -230,7 +235,9 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
         orgId = result?.orgId
       }
 
-      return { userId: user.id, email, ...(orgId ? { orgId } : {}) }
+      const identity = { userId: user.id, email, ...(orgId ? { orgId } : {}) }
+      passwords.set(identity, password)
+      return identity
     },
 
     async mintSession(
@@ -239,7 +246,7 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
       ctx: AdapterCtx,
     ): Promise<SessionArtifacts> {
       const { url, anonKey } = opts()
-      const password = passwords.get(persona.id)
+      const password = passwords.get(identity)
       if (!password) {
         throw new AliasError(
           500,
@@ -271,7 +278,7 @@ export function supabaseAdapter(options: SupabaseAdapterOptions = {}): AuthAdapt
       })
 
       const { error } = await client.auth.signInWithPassword({ email: identity.email, password })
-      passwords.delete(persona.id)
+      passwords.delete(identity)
       if (error) {
         throw new AliasError(500, `password grant failed: ${error.message}`, 'provider-error')
       }
