@@ -1,218 +1,200 @@
 @font-face {
   font-family: Inter;
+  font-weight: 400;
   src: url(fonts/Inter-Regular.ttf) format('truetype');
   font-display: swap;
 }
 @font-face {
   font-family: Inter;
-  src: url(fonts/Inter-Medium.ttf) format('truetype');
   font-weight: 500;
+  src: url(fonts/Inter-Medium.ttf) format('truetype');
   font-display: swap;
 }
 
 * { box-sizing: border-box }
 body {
   margin: 0;
-  background: var(--atto-bg);
-  color: var(--atto-ink);
-  font: 400 15px/1.65 var(--atto-font);
-  letter-spacing: -.018em;
+  font: 400 var(--atto-text-lg)/1.65 var(--atto-font);
+  color: #505050;
+  letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
 }
-a { color: inherit; text-decoration: none }
-button, summary { cursor: pointer }
-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
+h1, h2, strong, .brand {
   font: inherit;
-  letter-spacing: inherit;
-  transition: background var(--atto-fast), transform var(--atto-fast) var(--atto-ease-pop);
+  font-weight: 500;
+  color: var(--atto-ink);
 }
-button:active { transform: scale(.975) }
+h1, h2, p, pre, ul, figure { margin: 0 }
+p, ul { margin-top: 12px }
+li + li { margin-top: 10px }
+ul { padding-left: 18px }
+li { padding-left: 3px }
+li::marker { color: var(--atto-icon) }
+a {
+  color: var(--atto-ink);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--atto-chevron);
+}
+a:hover { text-decoration-color: currentColor }
 :focus-visible { outline: 2px solid var(--atto-sky-ink); outline-offset: 3px }
 [hidden], .symbols { display: none !important }
-svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.brand svg, .chip svg:first-child { stroke: none }
-h1, h2, strong { margin: 0; font-weight: 500 }
-p { color: var(--atto-secondary); margin: 12px 0 18px; text-wrap: pretty }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .layout {
-  --top: clamp(52px, 10vh, 108px);
-  max-width: 1036px;
-  margin-inline: auto;
-  padding: var(--top) 40px 0;
+  --top: clamp(52px, 10vh, 104px);
   display: grid;
-  grid-template-columns: 148px minmax(0, 680px);
-  gap: clamp(48px, 7vw, 88px);
+  grid-template-columns: 140px minmax(0, 552px);
   align-items: start;
+  gap: clamp(40px, 7vw, 80px);
+  max-width: 868px;
+  margin: 0 auto;
+  padding: var(--top) 32px 0;
 }
-header { position: sticky; top: var(--top); font: 400 14px/1.4 var(--atto-font); z-index: 1 }
-.brand, .github, .guide, .primary, .command, .actions, .chip, .row, figcaption {
+header { position: sticky; top: var(--top); z-index: 1 }
+header a, footer a {
   display: flex;
   align-items: center;
-  gap: var(--atto-space-2);
+  gap: 5px;
+  width: fit-content;
+  color: var(--atto-secondary);
+  text-decoration: none;
 }
-.brand { font-size: 23px; letter-spacing: -.056em; font-weight: 500; height: 38px }
-.brand svg { width: 25px; height: 25px }
-nav { display: grid; gap: 3px; margin: 30px 0 26px -12px }
-nav a { color: var(--atto-secondary); padding: 7px 12px; border-radius: var(--atto-r-md) }
-nav a:hover, .row:hover { background: var(--atto-surface) }
-nav a[aria-current] { background: var(--atto-surface-hover); color: var(--atto-ink); font-weight: 500 }
-.github { width: fit-content; gap: 7px; font-size: 13px; font-weight: 500 }
-.out, .row svg { color: var(--atto-icon); width: 14px }
-.github:hover .out, .row:hover svg { color: var(--atto-ink) }
+header a:hover, footer a:hover, nav [aria-current] { color: var(--atto-ink) }
+header svg, footer svg { width: 14px; height: 14px }
+.brand { gap: 7px; color: var(--atto-ink) }
+.brand svg { width: 18px; height: 18px }
+nav { display: grid; gap: 7px; margin: 24px 0 }
+nav [aria-current] { font-weight: 500 }
+.github svg, footer svg { color: var(--atto-icon) }
 .menu { display: none }
-section { scroll-margin-top: 52px }
-section + section { margin-top: 60px }
-h1 { font-size: clamp(32px, 4.2vw, 42px); line-height: 1.1; letter-spacing: -.058em }
-h2 { font-size: 24px; line-height: 1.3; letter-spacing: -.042em }
-.intro { max-width: 600px; margin: 16px 0 22px; font-size: 17px; line-height: 1.55; letter-spacing: -.024em }
-.actions { gap: 12px; flex-wrap: wrap }
-.primary, .command {
-  border-radius: var(--atto-r-pill);
-  height: 38px;
-  padding: 0 17px;
-  font-size: var(--atto-text-base);
-  font-weight: 500;
-  transition: background var(--atto-fast);
+section, #demo { scroll-margin-top: 60px }
+section + section { margin-top: 42px }
+footer { display: flex; gap: 22px; padding: 52px 0 70px }
+code, pre { font: inherit; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace }
+.snippet { margin: 16px 0; position: relative; border-radius: var(--atto-r-lg); background: var(--atto-surface) }
+pre { padding: 16px 48px 16px 18px; overflow-x: auto; tab-size: 2 }
+#copy { position: absolute; right: 9px; top: 9px; background: var(--atto-surface) }
+#copy:hover, #playback:hover, .menu:hover { background: var(--atto-surface-press) }
+#copy:not(.copied) .check, #copy.copied .copy { display: none }
+.notice:not(:empty) {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 8px 15px;
+  border-radius: var(--atto-r-lg);
+  background: var(--atto-ink);
+  color: white;
 }
-.primary { background: var(--atto-ink); color: white }
-.primary:hover { background: var(--atto-ink-hover) }
-.primary svg { width: 14px }
-.command { border-radius: var(--atto-r-md); padding: 0 12px; background: var(--atto-surface); font-weight: 400 }
-.command:hover, .snippet button:hover { background: var(--atto-surface-press) }
-.command span, .command svg, .snippet button { color: var(--atto-secondary) }
-.command svg { margin-left: 6px; width: 15px }
-code, kbd { font: 400 12px/1.7 ui-monospace, 'SFMono-Regular', Consolas, monospace; letter-spacing: -.015em }
-p code { padding: 3px 5px; background: var(--atto-surface-hover); border-radius: 5px; color: var(--atto-ink) }
 
-figure { margin: 36px 0 0 }
-.browser { border-radius: var(--atto-r-2xl); padding: 0 7px 7px; background: var(--atto-surface-press) }
-.location { position: relative; text-align: center; font-size: 12px; line-height: 37px; color: var(--atto-secondary) }
-.location span, .location span::before, .location span::after {
-  content: ''; position: absolute; height: 9px; width: 9px; border-radius: 50%; background: #c9c9c9;
+/* The example keeps its own scale, like the controls in a running app. */
+figure { margin-top: 24px }
+#demo {
+  padding: 0 8px 8px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+  background: var(--atto-surface-hover);
 }
-.location span { top: 14px; left: 26px }
-.location span::before { left: -14px }
-.location span::after { left: 14px }
-.app { position: relative; border-radius: 14px; overflow: hidden; background: white }
-.landscape { height: 130px; background: url(range.svg) center / cover }
-.projects { padding: 22px 28px; height: 263px; font-size: 13px; font-weight: 500 }
-.workspace { display: flex; gap: 7px; align-items: center; color: var(--atto-secondary); font-size: 12px }
-.workspace svg { stroke: none; fill: var(--atto-ink); width: 18px; height: 18px }
-.title { display: flex; align-items: center; gap: 9px; font-size: 22px; letter-spacing: -.04em; margin: 9px 0 }
-#total { font-size: 12px; background: var(--atto-surface-hover); border-radius: 6px; color: var(--atto-secondary); min-width: 21px; text-align: center }
-ul { padding: 0; margin: 0; list-style: none }
-li { display: flex; align-items: center; gap: 11px; min-height: 41px }
-.glyph { width: 28px; height: 28px; border-radius: var(--atto-r-md); display: grid; place-items: center }
-.lilac { background: var(--atto-lilac-bg); color: var(--atto-lilac-ink) }
-.sky { background: var(--atto-sky-bg); color: var(--atto-sky-ink) }
-.amber { background: var(--atto-amber-bg); color: var(--atto-amber-ink) }
-#access { margin-top: 12px; font-size: 12px; font-weight: 400 }
-.picker { position: absolute; bottom: 17px; right: 17px; display: grid; justify-items: end; gap: 8px; color: #fafafa }
-#choices, .chip { background: #1c1c1b; border-radius: var(--atto-r-lg); font-size: 13px; font-weight: 500 }
-#choices { width: 226px; padding: 7px; border-radius: var(--atto-r-xl) }
-.picker-title { display: flex; align-items: center; justify-content: space-between; padding: 5px 9px 9px; font-size: 12px; color: #c3c3c0 }
-kbd { color: #aaa; font: 400 11px var(--atto-font) }
-#choices button { display: flex; padding: 7px 9px; align-items: center; gap: 10px; width: 100%; border-radius: 9px; min-height: 40px }
-#choices button[aria-pressed=true] { background: #333332 }
-#choices button:hover { background: #41413f }
-#choices button[aria-pressed=false] svg:last-child { visibility: hidden }
-#choices button svg:last-child { margin-left: auto }
-#choices button:last-child { color: #d9d9d6; font-size: 12px; font-weight: 400; margin-top: 4px; min-height: 34px }
-#choices button:last-child svg { margin: 0 4px }
-.picker :focus-visible { outline: 2px solid #91c9ff; outline-offset: -2px }
-.avatar {
+.browser-bar {
+  height: 38px;
   display: grid;
-  place-items: center;
-  height: 24px;
-  width: 24px;
-  border-radius: 50%;
-  color: #1d1d1d;
-  font: 500 11px/1 var(--atto-font);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  color: var(--atto-secondary);
+  font-size: 12px;
 }
-.owner { background: #ffbc93 }
-.member { background: #bcb2fe }
-.guest { background: #a4e4c4 }
-.avatar::before { display: block; content: ''; width: 18px; height: 18px; background: url(faces.svg) left/300% }
-.member::before { background-position: center }
-.guest::before { background-position: right }
-.chip { height: 41px; padding: 0 10px 0 13px; gap: 8px }
-.chip:hover { background: #30302f }
-.chip svg:first-child { width: 18px; height: 18px }
-.chip svg:last-child { color: #b2b2ae }
-.chip[aria-expanded=false] svg:last-child { transform: rotate(180deg) }
-.chip i { height: 5px; width: 5px; border-radius: 50%; background: #57e19a }
-.chip:has(#active[data-self]) i { display: none }
-figcaption { margin: 14px 0 0; font-size: 13px; color: var(--atto-secondary); justify-content: center }
-.hint { font-weight: 500; color: var(--atto-ink); white-space: nowrap }
-.snippet { position: relative; background: var(--atto-surface); border-radius: 12px }
-.snippet button { display: grid; place-items: center; position: absolute; top: 9px; right: 9px; width: 32px; height: 32px; border-radius: 8px; background: var(--atto-surface) }
-pre { padding: 18px 48px 18px 20px; margin: 0; overflow: auto; font-size: 13px }
-pre code { font-size: inherit }
-b { color: var(--atto-mint-ink); font-weight: 400 }
-.guide { width: fit-content; font-size: 14px; font-weight: 500; gap: 5px }
-.guide:hover, footer a:hover { text-decoration: underline; text-underline-offset: 4px }
-.row { padding: 11px 12px; margin: 0 -12px; font-size: 14px; border-radius: 10px }
-.row strong { min-width: 100px }
-.row span { color: var(--atto-secondary) }
-.row svg { margin-left: auto }
-details { margin-top: 10px }
-summary { list-style: none; font-weight: 500; display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; align-items: center }
-summary::-webkit-details-marker { display: none }
-summary::after { content: '+'; color: var(--atto-secondary); font: 400 18px/1 var(--atto-font) }
-details[open] summary::after { content: '−' }
-details p { margin: 2px 28px 22px 0 }
-footer { display: flex; justify-content: space-between; padding: 70px 0 48px; font-size: 13px; color: var(--atto-secondary) }
-.notice:not(:empty) { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--atto-ink); color: white; font-size: 13px; padding: 9px 16px; border-radius: 12px; width: max-content; max-width: 90% }
+.dots, .dots::before, .dots::after {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--atto-faint);
+}
+.dots { display: flex; margin-left: 20px; gap: 17px; justify-content: center }
+.dots::before, .dots::after { content: ''; flex: none }
+#playback { justify-self: end }
+#playback .pause, #playback.playing .play { display: none }
+#playback.playing .pause { display: block }
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 250px) 189px;
+  justify-content: space-between;
+  align-items: end;
+  padding: 22px;
+  gap: 24px;
+}
+.person, .plan, .invoice, #locked { display: flex; align-items: center; gap: 9px }
+.role, .seats, #locked, .invoice { color: var(--atto-secondary); font-size: 12px }
+.role, .seats, .amount { margin-left: auto }
+.plan { margin-top: 21px }
+.meter { height: 4px; margin: 9px 0 21px; background: var(--atto-surface-press); border-radius: 6px }
+.meter span { display: block; width: 80%; height: 100%; border-radius: inherit; background: var(--atto-sky) }
+#invoices, #locked { height: 72px; margin-top: 6px }
+.invoice { height: 36px; gap: 7px }
+.invoice svg, #locked svg { color: var(--atto-icon); flex: none }
+.invoice .atto-pill { width: 63px; height: 23px; font-size: 11px; gap: 6px; padding: 0 8px }
+.invoice .atto-pill [data-dot] { width: 6px; height: 6px }
+#demo[data-mode=failed] .latest, #demo:not([data-mode=failed]) .declined { display: none }
+#locked { align-items: flex-start; padding-top: 10px; gap: 6px }
+#locked svg { margin-top: 1px }
+
+.picker { display: grid; justify-items: end; gap: 7px }
+#choices { width: 100%; padding: 6px; background: #202020 }
+.picker-title, #back { display: flex; align-items: center; height: 30px; padding: 0 9px; font-weight: 400 }
+#choices button, .picker-title { font-size: 12px; color: #bbb }
+#choices button { justify-content: flex-start; border-radius: 7px; gap: 3px }
+.option { display: flex; height: 35px; align-items: center; border-radius: 7px }
+.option + .option { margin-top: 2px }
+.option:has([aria-pressed=true]) { background: #333 }
+#choices button[data-pick] { flex: 1; height: 100%; padding: 0 9px; gap: 7px; color: #fafafa }
+[data-pick][aria-pressed=false] svg { visibility: hidden }
+#choices button:hover { background: #414141; color: #fff }
+#choices button:focus-visible { outline-color: #8cd9ff; outline-offset: -2px }
+#states { padding: 0 6px; margin-right: 3px; font-weight: 400 }
+#states svg, #back svg { width: 12px }
+#chip { padding: 0 9px 0 11px; gap: 7px; border-radius: 10px; height: 36px }
+#chip svg:last-child { color: #bfbfbf; width: 13px }
+#chip[aria-expanded=false] svg:last-child { transform: rotate(180deg) }
+.live { width: 5px; height: 5px; border-radius: 50%; background: var(--atto-mint) }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth }
-  #choices { transform-origin: right bottom; animation: show .22s var(--atto-ease-out) }
-  .changed li { animation: appear .22s var(--atto-ease-out) both }
-  .changed li:nth-child(2) { animation-delay: 35ms }
-  .changed li:nth-child(3) { animation-delay: 70ms }
-  @keyframes show { from { transform: translateY(5px) scale(.975); opacity: 0 } }
-  @keyframes appear { from { transform: translateY(5px); opacity: .3 } }
+  .person, #locked, .invoice, #scenarios, #roles {
+    animation: enter var(--atto-med) var(--atto-ease-out) both;
+  }
+  .invoice + .invoice { animation-delay: 55ms }
+  .declined { animation: enter var(--atto-med) var(--atto-ease-out) }
+  .option { transition: background-color var(--atto-med) }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px) } }
 }
-@media (max-width: 850px) {
-  .layout { display: block; max-width: 744px; padding: 0 28px }
-  header { top: 0; padding: 16px 0; background: white; display: flex; align-items: center; gap: 16px }
+@media (max-width: 780px) {
+  .layout { display: block; padding: 0 24px; max-width: 600px }
+  header { display: flex; align-items: center; gap: 14px; top: 0; padding: 15px 0; background: white }
   .github { margin-left: auto }
-  .menu { display: block; background: var(--atto-surface-hover); border-radius: 8px; padding: 7px 12px; font-size: 13px }
-  nav { display: none; position: absolute; top: 100%; left: -5px; right: -5px; background: white; margin: 0; padding-bottom: 12px }
+  .menu { display: inline-flex; font-size: inherit; background: var(--atto-surface-hover); height: 34px }
+  nav { display: none; position: absolute; inset: 100% 0 auto; background: white; margin: 0; gap: 0; padding: 0 0 16px }
   header:has(.menu[aria-expanded=true]) nav { display: grid }
-  main { padding-top: 30px }
-  section { scroll-margin-top: 90px }
+  nav a { padding: 8px 0 }
+  main { padding-top: 22px }
+  section, #demo { scroll-margin-top: 84px }
 }
-@media (max-width: 570px) {
+@media (max-width: 545px) {
   .layout { padding: 0 18px }
-  .intro { font-size: 16px }
-  .command { display: none }
-  .actions { gap: 8px }
-  .primary { height: 40px }
-  figure { margin-top: 28px }
-  .location span { transform: scale(.8); left: 19px }
-  .landscape { height: 95px }
-  .projects { padding: 16px 18px; height: 268px }
-  .picker { bottom: 12px; right: 12px }
-  #choices { width: 194px }
-  #choices button { min-height: 44px }
-  #choices button:last-child { min-height: 40px }
-  #access { max-width: calc(100% - 100px); line-height: 1.3; margin-top: 5px }
-  figcaption { justify-content: start; align-items: baseline; line-height: 1.45 }
-  section + section { margin-top: 44px }
-  .row { display: grid; grid-template-columns: 1fr auto; gap: 2px }
-  .row span { grid-area: 2 / 1 / 3 / 3 }
-  pre { font-size: 12px }
+  .app { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px }
+  .picker { width: 100% }
+  .picker-title { height: 26px }
+  .option { height: 40px }
+  #states { height: 36px; padding: 0 10px }
+  .plan { margin-top: 16px }
+  .meter { margin-bottom: 16px }
+  #invoices, #locked { height: 68px; margin-top: 2px }
+  .invoice { height: 34px }
+  #chip { height: 38px }
+  .browser-bar { font-size: 11px }
+  .dots { margin-left: 15px; gap: 13px }
+  pre { padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere }
+  .snippet { padding-top: 29px }
+  section + section { margin-top: 34px }
 }
