@@ -7,7 +7,7 @@ Use Node.js 22+ and the pnpm version pinned in the root manifest. Run `pnpm inst
 | `pnpm dev:demo` | Plain Node billing example on 3230 |
 | `pnpm dev:site` | Static landing page on 3240 |
 | `pnpm dev:lab` | [Next.js overlay lab](docs/overlay-lab.md) on 3220 |
-| `pnpm dev` | Polynomial on 3210 with local Supabase on 553xx. Requires Docker and Supabase CLI. |
+| `pnpm dev` | Polynomial on 3210 with local Supabase on 553xx. Requires Docker and Supabase CLI 2.109.1. |
 | `pnpm typecheck` and `pnpm test` | Type and package checks |
 | `pnpm check:pack` | Verify package tarballs and imports after a build |
 | `pnpm test:examples` | Landing page and vanilla browser tests |

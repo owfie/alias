@@ -39,7 +39,8 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # The local stack uses the Supabase CLI 2.x config schema.
+          version: 2.109.1
 
       - name: Start Supabase local stack
         working-directory: examples/playground

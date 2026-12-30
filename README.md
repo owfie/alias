@@ -106,6 +106,6 @@ Cookies are shared across tabs. Use separate browser contexts and distinct fixtu
 
 ## Explore the full example
 
-With Docker and the Supabase CLI installed, run `pnpm dev`. Sign in to [Polynomial](http://localhost:3210) with the local fixture `dev@polynomial.local` / `polynomial-dev`. Open the board and compare **Member** with **Guest**. The same query returns fewer issues under the guest’s row-level security policies.
+With Docker and the Supabase CLI 2.109.1 installed, run `pnpm dev`. Sign in to [Polynomial](http://localhost:3210) with the local fixture `dev@polynomial.local` / `polynomial-dev`. Open the board and compare **Member** with **Guest**. The same query returns fewer issues under the guest’s row-level security policies.
 
 [Contributing](CONTRIBUTING.md) · [v0 scope](ROADMAP.md) · [MIT license](LICENSE)
